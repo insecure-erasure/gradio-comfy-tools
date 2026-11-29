@@ -31,8 +31,27 @@ backend stays free of image handling.
 - A conditional version needs a size check + a branch (e.g. `GetImageSize` +
   math nodes + `ImageScale`/`ImageScaleBy` + `ComfySwitchNode` on a boolean),
   or a dedicated "scale only if larger than" node if one is available.
-- Related (lower priority): the FLUX.2 edit path scales to a fixed 1 MP, so it
-  upscales small sources as well; consider making it conditional too.
 
 **Acceptance.** An input above 2 MP runs clamped (aspect ratio preserved,
+multiple-of-16), and an input below it renders at its native size.
+
+## 2. FLUX.2 edit: make the 1 MP source scale conditional (and 16-aligned)
+
+**Why.** `edit_image.json` clamps the source with `ImageScaleToTotalPixels`
+(`megapixels: 1`, `resolution_steps: 1`), which is unconditional — a source
+below 1 MP is upscaled as well — and rounding to 1 px leaves width/height off
+the 16 grid the family uses. (The Qwen edit graph already uses the same node
+at `resolution_steps: 16`, but it is still unconditional.)
+
+**What is wanted.** The same behavior described in item 1, at the FLUX.2
+budget: only downscale when `width × height > 1 000 000`, preserving the
+aspect ratio and keeping width/height multiples of 16; leave smaller sources
+untouched (no upscaling).
+
+**Where.** In the workflow, between `Load Image (URL/Path)` and `VAE Encode`
+(which feeds `ReferenceLatent`), so every client benefits and the backend
+stays free of image handling. `Color Match` keeps reading the original
+source.
+
+**Acceptance.** An input above 1 MP runs clamped (aspect ratio preserved,
 multiple-of-16), and an input below it renders at its native size.
