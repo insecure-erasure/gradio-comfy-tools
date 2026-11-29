@@ -24,8 +24,8 @@ function generateImage() {
   const adv = (window.advancedValues && window.advancedValues.generate) || {};
   const loraConfig = adv.lora || '[]';
   const model = adv.model || '';
-  // "Increase randomness" only applies to the families whose two-stage
-  // workflow is supported (Z-Image Turbo and Krea 2).
+  // "Increase randomness" only applies to the families whose workflow can be
+  // split into two stages (VARIABILITY_FAMILIES, from FAMILY_DEFAULTS).
   const variability = !!adv.variability && VARIABILITY_FAMILIES.includes(family);
   const initialConditioning = variability ? (adv.initial_conditioning || '') : '';
 
@@ -119,6 +119,7 @@ function stepMp(delta) {
 }
 function stepSteps(delta) {
   const input = document.getElementById('genSteps');
+  if (input.disabled) return; // fixed-step family (Qwen Image 2.1)
   const val = parseInt(input.value) + delta;
   const clamped = Math.min(MAX_GEN_STEPS, Math.max(MIN_GEN_STEPS, val));
   input.value = clamped;
@@ -126,6 +127,7 @@ function stepSteps(delta) {
 }
 function onStepsInput() {
   const input = document.getElementById('genSteps');
+  if (input.disabled) return; // fixed-step family (Qwen Image 2.1)
   const v = parseInt(input.value);
   if (isNaN(v) || v < MIN_GEN_STEPS) input.value = MIN_GEN_STEPS;
   if (v > MAX_GEN_STEPS) input.value = MAX_GEN_STEPS;
@@ -186,6 +188,11 @@ function onModelFamilyChange() {
 // Steps default for the active family, taking the variability workflow's own
 // budget into account (Z-Image 10 in variability mode, Krea 2 9). Called on
 // family changes and when the advanced modal flips the checkbox.
+//
+// Families flagged `fixedSteps` (Qwen Image 2.1 / Omni) get the stepper
+// LOCKED at their pinned count: the workflow's sigma schedule overrides it
+// server-side, so letting the user spin the number would only misreport what
+// actually runs.
 function syncVariabilitySteps() {
   const sel = document.getElementById('genModelFamily');
   if (!sel) return;
@@ -195,7 +202,13 @@ function syncVariabilitySteps() {
   const fallback = parseInt(defaults.steps) || 8;
   const steps = on ? (parseInt(defaults.varSteps) || fallback) : fallback;
   const input = document.getElementById('genSteps');
-  if (input) input.value = steps;
+  if (input) {
+    input.value = steps;
+    input.disabled = !!defaults.fixedSteps;
+    input.title = defaults.fixedSteps
+      ? 'Fixed by the model\'s sigma schedule (8 steps, 9 with Increase randomness)'
+      : '';
+  }
 }
 
 function recalcResolution() {

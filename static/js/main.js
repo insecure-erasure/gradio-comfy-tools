@@ -16,6 +16,10 @@ window.addEventListener('DOMContentLoaded', () => {
   switchTab('generate');     // mount the action button (with catcher) for the active tab
   onModelFamilyChange();     // auto-steps + recalc for the family
   applyPersistedParams();    // re-apply persisted field values (they win over auto-steps)
+  // ...except for fixed-step families (Qwen Image 2.1 / Omni): their 👣 input
+  // is locked to the schedule's pinned count, so a stored value must not be
+  // poured back into it.
+  if (FAMILY_DEFAULTS[toolbarValues.genFamily]?.fixedSteps) syncVariabilitySteps();
   if (typeof refreshSeedAria === 'function') refreshSeedAria(); // persisted seed values may differ from aria-valuenow="0"
   initSourceFields();        // select-all on click for the source URL fields
   // The Video pane shows the real-but-disabled player when it has no video

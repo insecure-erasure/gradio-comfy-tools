@@ -79,8 +79,9 @@ function videoFields() {
 }
 
 // Fields for the Generate tab. The "Increase randomness" toggle only makes
-// sense for the families whose two-stage workflow is supported (Z-Image Turbo
-// and Krea 2); for FLUX.2 the option is hidden entirely.
+// sense for the families whose variability technique is supported
+// (VARIABILITY_FAMILIES: Z-Image Turbo, Krea 2, FLUX.2, Qwen Image 2.1); for
+// the rest the option is hidden entirely.
 function generateFields() {
   const fields = [
     { label: 'Model name', type: 'select', key: 'model', placeholder: 'Default from model family (e.g. zImageTurbo-mxfp8.safetensors)' },
@@ -506,15 +507,16 @@ function renderModalLoraRows(path) {
 }
 
 // Directory prefix that groups LoRAs per model family/version on the server
-// (zit/, flux2/, krea2/, wan21/, wan22/). Returns the dir for the current
-// tab + active model, or null when no filtering applies.
+// (zit/, flux2/, krea2/, qwen21/, wan21/, wan22/). Returns the dir for the
+// current tab + active model, or null when no filtering applies.
 // LoRA names available for the current context — STRICTLY FILTERED to the
 // compatible ones. ComfyUI returns subfolder paths with the OS separator
 // (/ on Linux/macOS, \ on Windows — the user runs dual-boot), so paths are
 // normalized with a PurePosixPath shim (treats both separators as one,
 // exposes .name/.parts/.dirname) — no manual string splitting. Only LoRAs
 // whose directory matches the current model context are shown (`zit/`,
-// `krea2/`, `flux2/`, `wan21/`, `wan22/`); everything else is EXCLUDED —
+// `krea2/`, `flux2/`, `qwen21/`, `wan21/`, `wan22/`); everything else is
+// EXCLUDED —
 // injecting a LoRA trained for another model family into a workflow would
 // silently produce garbage, so incompatible LoRAs never even appear in the
 // dropdown. The label shows the name without the dir (all are in the same
@@ -540,8 +542,12 @@ function purePath(str) {
 function loraDirForContext() {
   switch (currentModalTab) {
     case 'generate':
+      // Qwen Image 2.1 and its Omni sibling share the `qwen21/` LoRA folder
+      // (the Omni turbo LoRA ships there too).
       return toolbarValues.genFamily === 'zimage' ? 'zit'
         : toolbarValues.genFamily === 'krea2' ? 'krea2'
+        : (toolbarValues.genFamily === 'qwen21' || toolbarValues.genFamily === 'qwen21_omni')
+          ? 'qwen21'
         : 'flux2'; // flux2 default
     case 'edit':
       return 'flux2'; // Edit uses the flux-2-klein model

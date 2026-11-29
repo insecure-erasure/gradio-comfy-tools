@@ -44,6 +44,14 @@ const FAMILY_DEFAULTS = {
   krea2:  { label: 'Krea 2',        steps: 8,  vae: 16, varSteps: 9  },
   flux2:  { label: 'FLUX.2 Klein',  steps: 6,  vae: 16, varSteps: 7  },
   zimage: { label: 'Z-Image Turbo', steps: 9,  vae: 16, varSteps: 10 },
+  // Qwen Image 2.1 pair — same workflow, different checkpoint (the Combo
+  // inside the graph is driven by the backend family config). `fixedSteps`
+  // pins the count: the sigma schedule (a fixed ManualSigmas list for the
+  // turbo branch, computed sigmas for Omni) overrides whatever the stepper
+  // sends, so the UI locks it instead of lying about it. 8 normally, 9 with
+  // "Increase randomness" (the graph derives base+1).
+  qwen21:      { label: 'Qwen Image 2.1',  steps: 8, vae: 16, varSteps: 9, fixedSteps: true },
+  qwen21_omni: { label: 'Uncensored Omni', steps: 8, vae: 16, varSteps: 9, fixedSteps: true },
 };
 
 // Bounds of the Generate 👣 Steps stepper; mirrors MIN_STEPS / MAX_STEPS in
