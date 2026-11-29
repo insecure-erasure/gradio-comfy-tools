@@ -259,9 +259,20 @@ empty and the prompt fills it; see also deviation 14):
   shown, a discreet `W × H` badge sits
   above the 📁/🔗 buttons (right-aligned, no MP) with the loaded image's
   natural dimensions.
-- **Toolbar**: ⚙️ + ↺ (no model selector; the model is fixed flux-2-klein).
+- **Toolbar**: **Model** dropdown (`#editModelFamily`: FLUX.2 Klein / Qwen
+  Image 2.1), then ⚙️ + ↺. The choice is persisted in
+  `toolbarValues.editFamily` and drives the whole tab:
+  - the ⚙️ **Model** field lists that family's installed checkpoints
+    (`/api/diffusion-models?family=...`, sent as `base_model` + `base_family`).
+  - **Qwen Image 2.1** pins 👣 steps at 8 (the graph's sigma schedule is the
+    technique) and disables the ⛶ chip's −/+ plus the input; it disables
+    🎨 Color match (no `ColorMatch` node in that graph, value forced to 0) and
+    makes 🧩 Extend (outpaint) and the ⛶ chip inert — the Qwen flow cannot
+    outpaint yet. Switching back to FLUX.2 restores all three controls and the
+    default step count.
 - **Actions**: 🪄 refine · 🩹 Restore · 🧩 Extend · 🖌️ Edit. The Edit button
-  requires a prompt; Restore and Extend are always active.
+  requires a prompt; Restore and Extend are always active (Extend is disabled
+  while the Qwen family is selected).
 - **Crop**: a separate overlay button on the output pane (top-right, left
   of ⛶), not part of the action row. It opens on the image currently shown
   (active compare side or source) and uses a shared editor:

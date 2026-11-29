@@ -26,7 +26,9 @@ const modalConfigs = {
   },
   edit: {
     title: 'Edit Image',
+    // Rebuilt by editFields() (the Model list depends on the family).
     fields: [
+      { label: 'Model', type: 'select', key: 'base_model' },
       { label: 'LoRA config', type: 'lora', path: 'main' },
     ]
   },
@@ -105,6 +107,15 @@ function generateFields() {
 function onVariabilityToggle(cb) {
   const input = document.querySelector('#modalBody input[data-key="initial_conditioning"]');
   if (input) input.disabled = !cb.checked;
+}
+
+// Fields for the Edit tab: the family's checkpoints (same list source as
+// Generate) + the LoRA editor.
+function editFields() {
+  return [
+    { label: 'Model', type: 'select', key: 'base_model', familyModels: true },
+    { label: 'LoRA config', type: 'lora', path: 'main' },
+  ];
 }
 
 function openAdvancedModal() {
@@ -188,6 +199,8 @@ function openModal(tab) {
     cfg = { ...cfg, fields: videoFields() };
   } else if (tab === 'generate') {
     cfg = { ...cfg, fields: generateFields() };
+  } else if (tab === 'edit') {
+    cfg = { ...cfg, fields: editFields() };
   }
   const backdrop = document.getElementById('modalBackdrop');
   const modalBox = document.getElementById('modalBox');
@@ -275,8 +288,8 @@ function openModal(tab) {
   });
   // Generate: the "Model" select lists the family's installed checkpoints
   // (cached per family; toolbars switch families, so re-check each open).
-  if (tab === 'generate') {
-    const family = toolbarValues.genFamily;
+  if (tab === 'generate' || tab === 'edit') {
+    const family = tab === 'generate' ? toolbarValues.genFamily : toolbarValues.editFamily;
     const saved = (store.base_family === family) ? (store.base_model || '') : '';
     if (familyModelsCache[family]) fillFamilyModelSelect(family, saved);
     else fetchFamilyModels(family).then(() => fillFamilyModelSelect(family, saved));
@@ -306,6 +319,7 @@ function saveAdvanced() {
   let cfg = modalConfigs[currentModalTab];
   if (currentModalTab === 'video') cfg = { ...cfg, fields: videoFields() };
   else if (currentModalTab === 'generate') cfg = { ...cfg, fields: generateFields() };
+  else if (currentModalTab === 'edit') cfg = { ...cfg, fields: editFields() };
 
   // Start from the previously saved state so switching wan21 <-> wan22 keeps
   // the other version's configuration.
@@ -371,18 +385,20 @@ function saveAdvanced() {
     });
   }
 
-  if (currentModalTab === 'generate') {
+  if (currentModalTab === 'generate' || currentModalTab === 'edit') {
     // The checkpoint is meaningful only together with its family: store both so
-    // a pick made for another family is never sent (generateImage checks it).
+    // a pick made for another family is never sent (the tools check it).
     const sel = document.querySelector('#modalBody select[data-family-models="1"]');
+    const family = currentModalTab === 'generate'
+      ? toolbarValues.genFamily : toolbarValues.editFamily;
     if (sel && !sel.disabled && sel.value) {
       mapped.base_model = sel.value;
-      mapped.base_family = toolbarValues.genFamily;
+      mapped.base_family = family;
     } else {
       delete mapped.base_model;
       delete mapped.base_family;
     }
-    // The old free-form file override is gone from this tab.
+    // The old free-form file override is gone from these tabs.
     delete mapped.model;
   }
   window.advancedValues[currentModalTab] = mapped;

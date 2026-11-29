@@ -34,6 +34,7 @@ let currentTab = 'generate';
 // on every switch, so we keep the values here, outside the DOM).
 let toolbarValues = {
   genFamily: 'krea2',
+  editFamily: 'flux2',
   vidVersion: 'wan21',
 };
 
@@ -58,6 +59,17 @@ const FAMILY_DEFAULTS = {
   qwen21: {
     label: 'Qwen Image 2.1', steps: 8, vae: 16, varSteps: 9, fixedSteps: true,
   },
+};
+
+// Families of the Edit tab. Only the labels and the per-family step policy
+// live here: the checkpoints of each family come from the API
+// (/api/diffusion-models?family=...), exactly like in Generate.
+// `fixedSteps` pins the step count the workflow's sigma schedule imposes
+// (Qwen Image 2.1: 8 steps) and locks the stepper; ColorMatch and the
+// Outpaint/Extend button are FLUX.2-only for now.
+const EDIT_FAMILY_DEFAULTS = {
+  flux2:  { label: 'FLUX.2 Klein',   steps: 6, fixedSteps: false },
+  qwen21: { label: 'Qwen Image 2.1', steps: 8, fixedSteps: true },
 };
 
 // Bounds of the Generate 👣 Steps stepper; mirrors MIN_STEPS / MAX_STEPS in

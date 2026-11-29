@@ -340,6 +340,83 @@ function configureEditExtendToggle(enabled, resultLabel) {
   configurePaneCompare('edit', enabled, resultLabel);
 }
 
+// The checkpoint chosen in ⚙️ is only meaningful for the family it was chosen
+// for: a file left over from another family would be rejected by the API.
+function editBaseModelForRequest(adv, family) {
+  return (adv && adv.base_family === family) ? (adv.base_model || '') : '';
+}
+
+// ── Model family (FLUX.2 Klein / Qwen Image 2.1) ──
+// The Qwen edit graph fixes its sigma schedule (8 steps), has no ColorMatch
+// node and cannot outpaint yet, so those controls are locked/disabled instead
+// of being accepted and silently ignored.
+function onEditFamilyChange() {
+  const sel = document.getElementById('editModelFamily');
+  if (!sel) return;
+  toolbarValues.editFamily = sel.value;
+  const defaults = EDIT_FAMILY_DEFAULTS[sel.value] || {};
+  const qwen = !!(defaults.fixedSteps);
+
+  // Steps: pinned by the schedule for Qwen, editable for FLUX.2.
+  const steps = document.getElementById('editSteps');
+  if (steps) {
+    if (qwen) {
+      steps.value = String(defaults.steps || 8);
+      steps.disabled = true;
+      steps.title = 'Fixed by the model\'s sigma schedule (8 steps)';
+    } else {
+      steps.disabled = false;
+      steps.title = '';
+      if (qwen === false && parseInt(steps.value, 10) === 8) {
+        steps.value = String(defaults.steps || 6);
+      }
+    }
+    _setStepperDisabled(steps);
+  }
+
+  // ColorMatch: FLUX.2 node only. Forced to 0 so the chip cannot show a
+  // strength that will not be applied.
+  const cm = document.getElementById(EDIT_COLOR_MATCH_ID);
+  if (cm) {
+    if (qwen) _setEditColorMatchValue(0);
+    cm.disabled = qwen;
+    cm.title = qwen ? 'Not available for Qwen Image 2.1' : '';
+    _setStepperDisabled(cm);
+  }
+
+  applyEditFamilyControls();
+  updatePromptChips();
+}
+
+// Outpaint (🧩 Extend + the ⛶ chip) is not available for the Qwen family.
+// Kept separate from onEditFamilyChange() because renderPromptChips() rebuilds
+// the chip buttons on every tab switch and must re-apply the state.
+function applyEditFamilyControls() {
+  const defaults = EDIT_FAMILY_DEFAULTS[toolbarValues.editFamily] || {};
+  const qwen = !!(defaults && defaults.fixedSteps);
+  const extBtn = document.getElementById('btnExtend');
+  if (extBtn) {
+    extBtn.disabled = qwen;
+    extBtn.title = qwen ? 'Outpaint is not available for Qwen Image 2.1' : 'Extend image';
+  }
+  const extChip = document.getElementById('chipExtend');
+  if (extChip) {
+    extChip.disabled = qwen;
+    extChip.title = qwen
+      ? 'Outpaint is not available for Qwen Image 2.1'
+      : 'Extend canvas (padding and feathering)';
+    extChip.classList.toggle('is-disabled', qwen);
+  }
+}
+
+// Disable the −/+ buttons of a stepper whose input is locked (they are
+// pointer-driven, so `input.disabled` alone does not stop them).
+function _setStepperDisabled(input) {
+  const box = input && input.closest ? input.closest('.stepper') : null;
+  if (!box) return;
+  box.querySelectorAll('button').forEach(b => { b.disabled = !!input.disabled; });
+}
+
 function generateEdit(forceMode) {
   const src = getSourceUrl('edit');
   if (!src) return showToast('No source image — paste a URL or use 🔗/📁');
@@ -366,9 +443,11 @@ function generateEdit(forceMode) {
   }
   setSeedValue('edit', seed);
   const prompt = activePromptInput()?.value || '';
-  // Advanced modal (⚙️): LoRA config
+  // Advanced modal (⚙️): LoRA config + checkpoint of the family
   const adv = (window.advancedValues && window.advancedValues.edit) || {};
   const loraConfig = adv.lora || '[]';
+  const family = toolbarValues.editFamily || 'flux2';
+  const baseModel = editBaseModelForRequest(adv, family);
 
   const triggerId = mode === 'restore' ? 'btnRestore' : mode === 'extend' ? 'btnExtend' : 'btnEdit';
   const pane = document.getElementById('editOutputPane');
@@ -444,8 +523,10 @@ function generateEdit(forceMode) {
   registerRecoverHandler(finalizeEdit);
 
   const payload = {
-    image: src, mode, prompt, steps, seed, lora_config: loraConfig,
-    color_match: getEditColorMatchValue(),
+    image: src, mode, family, base_model: baseModel, prompt, steps, seed,
+    lora_config: loraConfig,
+    // ColorMatch is FLUX.2-only: the Qwen graph has no node for it.
+    color_match: family === 'flux2' ? getEditColorMatchValue() : 0,
   };
   if (extendParams) Object.assign(payload, extendParams);
   api('/api/edit', payload).then(res => {
@@ -794,7 +875,12 @@ function submitAdjust(target, payload) {
 }
 
 // ── Steppers + seed ───────────────────────
-function stepEditSteps(d) { const input = document.getElementById('editSteps'); input.value = Math.min(15, Math.max(1, parseInt(input.value) + d)); updatePromptChips(); }
+function stepEditSteps(d) {
+  const input = document.getElementById('editSteps');
+  if (!input || input.disabled) return; // fixed-step family (Qwen Image 2.1)
+  input.value = Math.min(15, Math.max(1, parseInt(input.value) + d));
+  updatePromptChips();
+}
 function onEditStepsInput() {
   const input = document.getElementById('editSteps');
   const v = parseInt(input.value);
@@ -943,6 +1029,10 @@ function resetEdit() {
   if (feather) feather.value = '40';
   const colorMatch = document.getElementById(EDIT_COLOR_MATCH_ID);
   if (colorMatch) colorMatch.value = String(EDIT_COLOR_MATCH_DEFAULT);
+  // Model family back to its default (FLUX.2 Klein) and its controls unlocked.
+  const familySel = document.getElementById('editModelFamily');
+  if (familySel) familySel.selectedIndex = 0;
+  onEditFamilyChange();
   clearPane('editOutputPane');
   syncResultUrl('edit', null); // no image shown — no URL hint
   updatePromptChips();

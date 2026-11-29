@@ -56,8 +56,8 @@ def test_qwen21_declares_both_checkpoints():
     state = _read("static", "js", "state.js")
     stanza = state.split("qwen21: {", 1)[1].split("\n  },", 1)[0]
     assert "fixedSteps: true" in stanza
-    # Only the Qwen family pins its steps now.
-    assert state.count("fixedSteps: true") == 1
+    # The Qwen family pins its steps in both tabs (Generate and Edit).
+    assert state.count("fixedSteps: true") == 2
 
 
 def test_stepper_is_locked_and_reasserted_after_restore():
@@ -78,7 +78,9 @@ def test_model_choice_lives_in_the_advanced_modal():
     assert "/api/diffusion-models?family=" in modal
     assert "function fillFamilyModelSelect(" in modal
     # The pick is stored with its family so it can be validated client-side.
-    assert "mapped.base_family = toolbarValues.genFamily;" in modal
+    assert "mapped.base_family = family;" in modal
+    # Open and save resolve the family the same way (Generate vs Edit tab).
+    assert modal.count("? toolbarValues.genFamily : toolbarValues.editFamily") == 2
     # The free-form filename override is gone from the Generate tab.
     assert "label: 'Model name'" not in modal.split("edit:", 1)[0]
     generate = _read("static", "js", "generate.js")

@@ -175,7 +175,14 @@ function renderToolbar(tab) {
       <button class="btn-reset" onclick="resetGenerate()" title="Reset">↺</button>
       <button class="btn-reset btn-trash" onclick="trashCurrentTab()" title="Clear gallery">🗑️</button>`;
   } else if (tab === 'edit') {
-    html += `<button class="btn-gear-inline" onclick="openAdvancedModal()" title="Advanced parameters">⚙️</button>
+    const editOptions = Object.entries(EDIT_FAMILY_DEFAULTS).map(([key, d]) =>
+      `<option value="${key}" data-key="${key}">${d.label}</option>`
+    ).join('');
+    html += `<div class="toolbar-model"><label>Model</label>
+      <select id="editModelFamily" onchange="onEditFamilyChange(); savePersistedState()">
+        ${editOptions}
+      </select></div>
+      <button class="btn-gear-inline" onclick="openAdvancedModal()" title="Advanced parameters">⚙️</button>
       <button class="btn-reset" onclick="resetEdit()" title="Reset">↺</button>
       <button class="btn-reset btn-trash" onclick="trashCurrentTab()" title="Clear gallery">🗑️</button>`;
   } else if (tab === 'face_swap') {
@@ -202,6 +209,11 @@ function renderToolbar(tab) {
   // restore persisted selections
   if (tab === 'generate' && document.getElementById('genModelFamily')) {
     document.getElementById('genModelFamily').value = toolbarValues.genFamily;
+  }
+  if (tab === 'edit' && document.getElementById('editModelFamily')) {
+    document.getElementById('editModelFamily').value = toolbarValues.editFamily;
+    // Locks/unlocks steps + ColorMatch and the 🧩 Extend button for the family.
+    if (typeof onEditFamilyChange === 'function') onEditFamilyChange();
   }
   if (tab === 'video' && document.getElementById('videoModelVersion')) {
     document.getElementById('videoModelVersion').value = toolbarValues.vidVersion;
@@ -652,6 +664,9 @@ function renderPromptChips() {
       `<span class="chip-icon">${c.icon}</span><span class="chip-label" id="${CHIP_LABEL_IDS[c.kind]}">—</span>` +
     `</button>`
   ).join('');
+  // The chips were just re-created: re-apply the Edit family's locks (⛶ Extend
+  // is inert for Qwen Image 2.1).
+  if (typeof applyEditFamilyControls === 'function') applyEditFamilyControls();
   updatePromptChips();
 }
 

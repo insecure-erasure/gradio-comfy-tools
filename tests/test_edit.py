@@ -153,3 +153,150 @@ def test_deep_copy_not_mutating_source(wf):
     assert src["Color Match"]["inputs"]["strength"] == 0.0
     assert resolve_workflow(built)["RandomNoise"]["inputs"]["noise_seed"] == 3
     assert resolve_workflow(built)["Flux2Scheduler"]["inputs"]["steps"] == 9
+
+
+# --------------------------------------------------------------------------- #
+# Qwen Image 2.1 edit (qwen_image_21_edit.json)
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def qwf():
+    return load_workflow("qwen21")
+
+
+def test_qwen21_workflow_and_families():
+    from tools.edit import FAMILIES, workflow_file
+
+    assert FAMILIES == ("flux2", "qwen21")
+    assert workflow_file("flux2") == "workflows/edit_image.json"
+    assert workflow_file("qwen21") == "workflows/qwen_image_21_edit.json"
+    with pytest.raises(EditError):
+        workflow_file("krea2")
+
+
+def test_qwen21_resolve_titles(qwf):
+    from tools.edit import resolve_qwen21_workflow
+
+    nodes = resolve_qwen21_workflow(qwf)
+    for t in [
+        "Load Image (URL/Path)",
+        "Load CLIP",
+        "Load VAE",
+        "Text Encode Qwen Image 2.1",
+        "Power Lora Loader (rgthree)",
+        "Qwen Image 2.1 Model",
+        "Chatrlabs Omni Model",
+        "Custom Combo",
+        "RandomNoise",
+        "Random Preview Image",
+    ]:
+        assert t in nodes, f"missing node {t}"
+
+
+def test_qwen21_build_defaults(qwf):
+    built, meta = build_workflow(
+        qwf, family="qwen21", image="http://comfy/view?filename=a.png&type=temp",
+        prompt="paint it in watercolor", seed=11,
+    )
+    from tools.edit import resolve_qwen21_workflow
+
+    nodes = resolve_qwen21_workflow(built)
+    # Source image feeds the encoder (its latent is the sampler input).
+    img = nodes["Load Image (URL/Path)"]["inputs"]
+    assert img["source"] == "url"
+    assert img["url"] == "http://comfy/view?filename=a.png&type=temp"
+    # Model stack: the family's text encoder + the TEXTURE FIX VAE (the
+    # workflow ships qwen_image_2.1_vae_bf16 and must be overridden).
+    assert nodes["Load VAE"]["inputs"]["vae_name"] == (
+        "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
+    )
+    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_8b_nvfp4.safetensors"
+    assert nodes["Load CLIP"]["inputs"]["type"] == "qwen_image"
+    # Prompt + seed
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == "paint it in watercolor"
+    assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 11
+    # Default checkpoint = Qwen Image 2.1 (combo 0), other branch untouched
+    assert meta["base_model"] == "Qwen Image 2.1"
+    assert nodes["Custom Combo"]["inputs"]["index"] == 0
+    assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == (
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    )
+    assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == (
+        "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+    )
+    assert meta["color_match"] is None
+    assert meta["workflow"] == "qwen_image_21_edit.json"
+
+
+def test_qwen21_sigmas_are_never_touched(qwf):
+    """The schedule is the technique: 8 steps, both branches, always."""
+    built, meta = build_workflow(
+        qwf, family="qwen21", image="a.png", prompt="hi", steps=15, seed=1,
+    )
+    assert meta["steps"] is None  # the requested count is not honoured
+    assert built["501"]["inputs"]["sigmas"] == (
+        "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
+    )
+    assert built["504"]["inputs"]["steps"] == 8
+
+
+def test_qwen21_omni_checkpoint_selects_the_branch_and_its_lora(qwf):
+    built, meta = build_workflow(
+        qwf, family="qwen21", image="a.png", prompt="hi", seed=2,
+        base_model="qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+    )
+    assert meta["base_model"] == "Uncensored Omni"
+    assert meta["combo_index"] == 1
+    # The graph's own turbo LoRA stays wired on that branch.
+    assert built["655:654"]["inputs"]["lora_name"] == (
+        "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors"
+    )
+    assert built["655:653"]["inputs"]["unet_name"] == (
+        "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+    )
+
+
+def test_qwen21_rejects_foreign_checkpoints(qwf):
+    with pytest.raises(Exception) as e:
+        build_workflow(qwf, family="qwen21", image="a.png", prompt="hi",
+                       base_model="flux-2-klein-9b-nvfp4.safetensors")
+    assert "does not belong to family" in str(e.value)
+    with pytest.raises(EditError):
+        build_workflow(qwf, family="krea2", image="a.png")
+
+
+def test_qwen21_loras_and_negative_prompt(qwf):
+    built, _ = build_workflow(
+        qwf, family="qwen21", image="a.png", prompt="hi",
+        negative_prompt="blurry", seed=3,
+        lora_config='[{"name": "qwen21/style.safetensors", "strength": 0.4}]',
+    )
+    from tools.edit import resolve_qwen21_workflow
+
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["negative_prompt"] == "blurry"
+    slot = nodes["Power Lora Loader (rgthree)"]["inputs"]["lora_1"]
+    assert slot == {"on": True, "lora": "qwen21/style.safetensors", "strength": 0.4}
+
+
+def test_qwen21_restore_keeps_the_prefix_but_not_the_flux_lora(qwf):
+    """Restore still works, but the FLUX restoration LoRA is never injected."""
+    built, meta = build_workflow(
+        qwf, family="qwen21", image="a.png", mode="restore", prompt="extra detail",
+    )
+    from tools.edit import resolve_qwen21_workflow
+
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == (
+        _RESTORE_PROMPT_PREFIX + " extra detail"
+    )
+    assert meta["mode"] == "restore"
+    assert meta["restore_lora"] is False
+    assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
+
+
+def test_flux2_honours_the_selected_checkpoint(wf):
+    built, meta = build_workflow(wf, family="flux2", image="a.png", prompt="hi")
+    assert meta["base_model"] == "FLUX.2 Klein"
+    assert resolve_workflow(built)["Load Diffusion Model"]["inputs"]["unet_name"] == (
+        "flux-2-klein-9b-nvfp4.safetensors"
+    )

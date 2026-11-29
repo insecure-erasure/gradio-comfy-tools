@@ -76,6 +76,7 @@ function restorePersistedState() {
   // toolbar selections
   if (data.toolbar) {
     if (data.toolbar.genFamily) toolbarValues.genFamily = data.toolbar.genFamily;
+    if (data.toolbar.editFamily) toolbarValues.editFamily = data.toolbar.editFamily;
     if (data.toolbar.vidVersion) toolbarValues.vidVersion = data.toolbar.vidVersion;
   }
   // advanced modal values
@@ -340,7 +341,7 @@ function resetAllUserData() {
   window.galleryComparisons = [];
   sourceHistory = { edit: [], upscale: [], video: [], face_swap: [] };
   lastSourceByTab = { edit: '', upscale: '', video: '' };
-  toolbarValues = { genFamily: 'krea2', vidVersion: 'wan21' };
+  toolbarValues = { genFamily: 'krea2', editFamily: 'flux2', vidVersion: 'wan21' };
   promptsByTab = { generate: '', edit: '', video: '', face_swap: '' };
   window.advancedValues = {};
   currentTheme = 'dark';

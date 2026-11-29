@@ -367,10 +367,19 @@ The sampler/scheduler/shift/cfg and the model routing (stage 1 uses the raw
 UNET, stage 2 the LoRA-adjusted one) are **fixed by the technique** and are
 never overridden. `variability` with any other family is rejected (`400`).
 
-### 5.2 Edit ✏️ — `edit_image.json`
+### 5.2 Edit ✏️ — `edit_image.json` (FLUX.2) / `qwen_image_21_edit.json` (Qwen 2.1)
+
+Two families run through `POST /api/edit`:
+
+| Model dropdown | `family` | Workflow |
+|---|---|---|
+| FLUX.2 Klein | `flux2` (default) | `edit_image.json` |
+| Qwen Image 2.1 | `qwen21` | `qwen_image_21_edit.json` |
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
+| Model dropdown | `family` (flux2 / qwen21) | workflow selection + family model stack |
+| Modal: **Model** | `base_model` (exact checkpoint file of the family; `""` = default) | `Load Diffusion Model` (FLUX.2) / the Qwen branch UNET + `Custom Combo` |
 | 📁 Upload / 🔗 previous / URL field | `image` (filename or URL) | `Load Image (URL/Path)` |
 | 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: appends `Flux2-Klein-Image-RestoreV1.safetensors` to `Power Lora Loader (rgthree)` + restoration prompt prefix |
 | 👣 Steps | `steps` (1–15, default 6) | `Flux2Scheduler` |
@@ -389,6 +398,27 @@ Sampling uses the **FLUX.2 guidance stack** (replacing the generic `KSampler`): 
 Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Decode`, `ReferenceLatent`, `Empty Flux 2 Latent`, `ImageScaleToTotalPixels`, `GetImage_(Width&Height) _O` (feeds `Flux2Scheduler`), `ConditioningZeroOut`, `Concatenate`, `ColorMatch`; output: `Random Preview Image`.
 
 **✅ Seed supported**: the reference `edit_image/tool.py` exposes `seed` since v1.6 (UserValve, -1 = random, ≥0 = fixed, injected into `RandomNoise.noise_seed`).
+
+**qwen_image_21_edit.json mapping** (Qwen Image 2.1, `family="qwen21"`):
+
+| UI control | Backend parameter | Workflow node (title) |
+|---|---|---|
+| 📁 Upload / 🔗 previous / URL field | `image` | `Load Image (URL/Path)` → `TextEncodeQwenImage21.images.image_1` |
+| Prompt | `prompt` | `Text Encode Qwen Image 2.1` → `prompt` (negative → `negative_prompt`) |
+| 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
+| Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Sigmas selector` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
+| Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` (before the cache, so it applies to the single sampler) |
+| 👣 Steps | **ignored** (stepper locked in the UI) | the schedules are the technique: `ManualSigmas` (8 steps) / `Qwen21Sigmas.steps = 8`; never overridden |
+| 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
+| 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |
+
+The source image reaches the sampler through the encoder's LATENT output, so
+the result keeps the source resolution (no resolution nodes in this graph).
+The workflow ships `qwen_image_2.1_vae_bf16.safetensors`; the builder always
+overrides it with the family VAE
+(`texture_fix_vae_for_qwen_image_2.1_bf16.safetensors`). `restore` still
+works — the restoration prompt prefix is applied — but the FLUX restoration
+LoRA is **not** injected into a Qwen model (`meta["restore_lora"] = false`).
 
 ### 5.2.1 Extend 🧩 — `extend_image.json`
 
