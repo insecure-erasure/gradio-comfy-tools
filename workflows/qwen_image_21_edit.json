@@ -76,7 +76,7 @@
   "496": {
     "inputs": {
       "prompt": [
-        "665",
+        "664",
         0
       ],
       "negative_prompt": "",
@@ -289,22 +289,6 @@
     "class_type": "PrimitiveStringMultiline",
     "_meta": {
       "title": "Prompt",
-      "cnr_id": "comfy-core",
-      "ver": "0.46.3"
-    }
-  },
-  "665": {
-    "inputs": {
-      "string_a": "## Edition description",
-      "string_b": [
-        "664",
-        0
-      ],
-      "delimiter": "\\n"
-    },
-    "class_type": "StringConcatenate",
-    "_meta": {
-      "title": "Concatenate",
       "cnr_id": "comfy-core",
       "ver": "0.46.3"
     }

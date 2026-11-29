@@ -212,12 +212,11 @@ def test_qwen21_build_defaults(qwf):
     )
     assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_8b_nvfp4.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "qwen_image"
-    # Prompt + seed. The graph owns the scaffolding: the text goes into the
-    # ``Prompt`` primitive (→ ``Concatenate`` "## Edition description" →
-    # encoder) and NOTHING is appended to it.
+    # Prompt + seed. The text goes verbatim into the ``Prompt`` primitive,
+    # which the encoder reads directly: no header, nothing appended.
     assert nodes["Prompt"]["inputs"]["value"] == "paint it in watercolor"
-    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == ["665", 0]
-    assert built["665"]["inputs"]["string_a"] == "## Edition description"
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == ["664", 0]
+    assert "665" not in built  # the "## Edition description" node is gone
     assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 11
     # Default checkpoint = Qwen Image 2.1 (combo 0), other branch untouched
     assert meta["base_model"] == "Qwen Image 2.1"
@@ -294,7 +293,8 @@ def test_qwen21_restore_prepends_its_own_prompt(qwf):
     nodes = resolve_qwen21_workflow(built)
     value = nodes["Prompt"]["inputs"]["value"]
     assert value.startswith("Restore the photo: remove blur, noise and compression")
-    assert value == _QWEN21_RESTORE_PROMPT_PREFIX + " extra detail"
+    # The restore sentence is followed by a BLANK LINE, then the user text.
+    assert value == _QWEN21_RESTORE_PROMPT_PREFIX + "\n\n" + "extra detail"
     # The FLUX wording never leaks into the Qwen family.
     assert _RESTORE_PROMPT_PREFIX not in value
     assert meta["mode"] == "restore"
@@ -313,11 +313,16 @@ def test_flux2_honours_the_selected_checkpoint(wf):
 def test_restore_prompt_prefixes_are_per_family(qwf):
     from tools.edit import _QWEN21_RESTORE_PROMPT_PREFIX, resolve_qwen21_workflow
 
-    # Without user text the prefix alone is the prompt.
+    # Without user text the sentence alone is the prompt (no trailing blank
+    # lines).
     built, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="restore", prompt="  ")
     assert resolve_qwen21_workflow(built)["Prompt"]["inputs"]["value"] == (
         _QWEN21_RESTORE_PROMPT_PREFIX
     )
+    # FLUX.2 keeps joining prefix + prompt with a single space.
+    bwf = load_workflow()
+    built, _ = build_workflow(bwf, image="a.png", mode="restore", prompt="extra")
+    assert built["249"]["inputs"]["value"] == _RESTORE_PROMPT_PREFIX + " extra"
     # Edit mode never prepends anything.
     built, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="edit", prompt="hi")
     assert resolve_qwen21_workflow(built)["Prompt"]["inputs"]["value"] == "hi"

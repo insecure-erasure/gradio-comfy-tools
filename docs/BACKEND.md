@@ -404,11 +404,11 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
 | 📁 Upload / 🔗 previous / URL field | `image` | `Load Image (URL/Path)` → `TextEncodeQwenImage21.images.image_1` |
-| Prompt | `prompt` | `Prompt` (primitive, injected verbatim) → `Concatenate "## Edition description"` → `Text Encode Qwen Image 2.1.prompt`. The graph owns the scaffolding; the builder appends NOTHING (no identity/preservation text). The encoder's `negative_prompt` is zeroed by `Conditioning Zero Out`, so no negative is injected |
+| Prompt | `prompt` | `Prompt` (primitive, injected verbatim) → `Text Encode Qwen Image 2.1.prompt`. No header, no scaffolding and nothing appended (no identity/preservation text). The encoder's `negative_prompt` is zeroed by `Conditioning Zero Out`, so no negative is injected |
 | 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
 | Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Sigmas selector` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` (before the cache, so it applies to the single sampler) |
-| 🩹 Restore | `mode="restore"` | the family's restore sentence is PREPENDED to the injected prompt (`_QWEN21_RESTORE_PROMPT_PREFIX`: "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors."), exactly like FLUX.2 does with its own prefix; the FLUX restoration LoRA is **not** injected |
+| 🩹 Restore | `mode="restore"` | the family's restore sentence is PREPENDED to the injected prompt, followed by a BLANK LINE (`_QWEN21_RESTORE_PROMPT_PREFIX` + `"\n\n"` + prompt): "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors." — with no user text it is the sentence alone. FLUX.2 joins with a single space instead. The FLUX restoration LoRA is **not** injected |
 | 👣 Steps | **ignored** (stepper locked in the UI) | the schedules are the technique: `ManualSigmas` (8 steps) / `Qwen21Sigmas.steps = 8`; never overridden |
 | 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
 | 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |

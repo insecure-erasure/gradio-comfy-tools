@@ -143,16 +143,19 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
     return resolved
 
 
-def _restore_prompt(prompt: str, prefix: str = _RESTORE_PROMPT_PREFIX) -> str:
+def _restore_prompt(
+    prompt: str, prefix: str = _RESTORE_PROMPT_PREFIX, sep: str = " "
+) -> str:
     """Restore mode's prompt: the family's restoration prefix + the user text.
 
-    Same shape for both families (FLUX.2 and Qwen Image 2.1): the prefix goes
-    FIRST, followed by the user's prompt when there is one.
+    The prefix goes FIRST, followed by the user's prompt when there is one:
+    FLUX.2 joins them with a space (its prefix ends in a comma), Qwen Image 2.1
+    with a blank line (``"\n\n"``) because its sentence is self-contained.
     """
     stripped = prompt.strip()
     if not stripped:
         return prefix
-    return prefix + " " + stripped
+    return prefix + sep + stripped
 
 
 def build_qwen21_workflow(
@@ -197,14 +200,16 @@ def build_qwen21_workflow(
     nodes["Load CLIP"]["inputs"]["type"] = family_cfg["clip_type"]
     nodes["Load VAE"]["inputs"]["vae_name"] = family_cfg["vae"]
 
-    # Prompt: the graph owns the scaffolding (``Prompt`` → ``Concatenate``
-    # "## Edition description" → encoder), so the text is written into the
-    # primitive and NOTHING is appended to it here. Restore still prepends its
-    # prompt prefix; the FLUX restoration LoRA is never injected into a Qwen
-    # model. (The encoder's own ``negative_prompt`` widget is zeroed by the
-    # graph, so a negative prompt has no effect in this flow.)
+    # Prompt: written verbatim into the ``Prompt`` primitive, which the encoder
+    # reads directly (no header, no scaffolding, nothing appended here).
+    # Restore prepends the Qwen restore sentence followed by a blank line; the
+    # FLUX restoration LoRA is never injected into a Qwen model. (The encoder's
+    # own ``negative_prompt`` widget is zeroed by the graph, so a negative
+    # prompt has no effect in this flow.)
     nodes["Prompt"]["inputs"]["value"] = (
-        _restore_prompt(prompt, _QWEN21_RESTORE_PROMPT_PREFIX) if restore else prompt
+        _restore_prompt(prompt, _QWEN21_RESTORE_PROMPT_PREFIX, sep="\n\n")
+        if restore
+        else prompt
     )
 
     # Checkpoint: only the selected branch's UNETLoader is written, so the
