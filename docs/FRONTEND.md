@@ -731,7 +731,7 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
 - **Per-version config store**: `advancedValues.video = { wan21: {...},
   wan22: {...} }` — switching versions preserves each one's own
   diffusion/LoRAs/negative (LoRAs are not cross-compatible).
-- Footer `Cancel` + `Save`; Esc/✕ closes without saving.
+- Footer `Cancel` + `Apply`; Esc/✕ closes without saving.
 
 ### 4.8 Toast
 
