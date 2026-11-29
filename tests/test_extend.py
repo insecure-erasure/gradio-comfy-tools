@@ -187,3 +187,28 @@ def test_deep_copy_not_mutating_source(wf):
     assert built_nodes["Pad Image for Outpainting"]["inputs"]["left"] == 10
     assert built_nodes["RandomNoise"]["inputs"]["noise_seed"] == 3
     assert built_nodes["Flux2Scheduler"]["inputs"]["steps"] == 9
+
+
+def test_flux2_source_scales_stay_on_the_16_grid(wf):
+    """Both budget clamps are FLUX.2 (16x VAE, patch_size 1).
+
+    The working image (1.5 MP before padding) and the masked canvas (1 MP,
+    the reference latent) are rounded to multiples of 16, so VAE Encode never
+    silently centre-crops them and the scheduler sees the same grid. The float
+    noise the UI left in ``megapixels`` is gone too.
+    """
+    scales = [n for n in wf.values() if n.get("class_type") == "ImageScaleToTotalPixels"]
+    assert len(scales) == 2
+    assert sorted(s["inputs"]["megapixels"] for s in scales) == [1.0, 1.5]
+    for scale in scales:
+        assert scale["inputs"]["resolution_steps"] == 16
+    # 1.5 MP is the pre-pad working image (straight from the upload);
+    # 1 MP feeds the reference latent (VAE Encode).
+    by_size = {s["inputs"]["megapixels"]: s for s in scales}
+    load_id = next(
+        k for k, n in wf.items() if n.get("class_type") == "LoadImageByUrlOrPath"
+    )
+    assert by_size[1.5]["inputs"]["image"] == [load_id, 0]
+    ids = {id(n): k for k, n in wf.items()}
+    encode = next(n for n in wf.values() if n.get("class_type") == "VAEEncode")
+    assert encode["inputs"]["pixels"] == [ids[id(by_size[1.0])], 0]

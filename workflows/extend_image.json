@@ -170,8 +170,8 @@
   "147": {
     "inputs": {
       "upscale_method": "nearest-exact",
-      "megapixels": 1.5000000000000002,
-      "resolution_steps": 1,
+      "megapixels": 1.5,
+      "resolution_steps": 16,
       "image": [
         "308",
         0
@@ -269,8 +269,8 @@
   "165": {
     "inputs": {
       "upscale_method": "nearest-exact",
-      "megapixels": 1.0000000000000002,
-      "resolution_steps": 1,
+      "megapixels": 1.0,
+      "resolution_steps": 16,
       "image": [
         "166",
         0

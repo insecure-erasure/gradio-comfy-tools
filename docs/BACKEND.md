@@ -407,7 +407,7 @@ while held (0.01 → 0.05 → 0.1).
 
 Sampling uses the **FLUX.2 guidance stack** (replacing the generic `KSampler`): `SamplerCustomAdvanced` + `Flux2Scheduler` (steps) + `CFGGuider` (cfg 1) + `KSamplerSelect` (euler) + `RandomNoise` (seed). The negative conditioning is the `ConditioningZeroOut` of the positive `ReferenceLatent` (no separate negative ReferenceLatent). The result goes **`VAE Decode` → `Color Match` → `Random Preview Image`**: `Color Match` uses the **original source** as `image_ref` and the decoded result as `image_target` (`method: mkl`, `strength` = `color_match`, `multithread: true`). The node ships at `strength 0.0` (a no-op) so API clients that omit `color_match` keep the previous visual behaviour; the UI sends 0.25 by default for Edit and 0 for Restore; for Extend it starts at the Edit default (0.25) but is forced to 0.5 whenever a padding changes. `strength 0` returns the decoded image unchanged. **Tuning note (Restore, API only)**: the UI disables it for Restore; if an API client enables it, a high strength also preserves the source's colour cast — which may be the degradation being repaired — so validate with faded/low-quality inputs. The previous `Upscale Image (using Model)` / `Load Upscale Model` (1xSkinContrast) stage was removed, so the result is no longer upscaled/skin-contrasted.
 
-Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Decode`, `ReferenceLatent` (this is what anchors identity/composition — the conditioning is `ReferenceLatent` + the VAE-encoded source, and the sampler starts from an empty latent at the source size), `Empty Flux 2 Latent`, `ImageScaleToTotalPixels`, `GetImage_(Width&Height) _O` (feeds `Flux2Scheduler`), `ConditioningZeroOut`, `ColorMatch`; output: `Random Preview Image`.
+Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Decode`, `ReferenceLatent` (this is what anchors identity/composition — the conditioning is `ReferenceLatent` + the VAE-encoded source, and the sampler starts from an empty latent at the **scaled** source size), `Empty Flux 2 Latent`, `ImageScaleToTotalPixels` (source clamped to ~1 MP on the 16 px grid; unconditional, so small sources are upscaled too), `GetImage_(Width&Height) _O` (feeds `Flux2Scheduler`), `ConditioningZeroOut`, `ColorMatch`; output: `Random Preview Image`.
 
 **✅ Seed supported**: the reference `edit_image/tool.py` exposes `seed` since v1.6 (UserValve, -1 = random, ≥0 = fixed, injected into `RandomNoise.noise_seed`).
 
@@ -491,10 +491,11 @@ target_height = original_height * padded_height / pre_pad_height
 The branch is selected with `ImpactCompare` + `easy imageSwitch`; sources
 ≤ 1 MP keep the existing ~1 MP output. Final sides are clamped to 16384 px.
 
-Other nodes: `ImageScaleToTotalPixels`, `GetImageSize`, `EmptyFlux2LatentImage`,
-`VAE Encode/Decode`, `ReferenceLatent`, `ConditioningZeroOut`,
-`SamplerCustomAdvanced`, `CFGGuider`, `KSamplerSelect`, `ColorMatch`; output:
-`Random Preview Image`.
+Other nodes: `ImageScaleToTotalPixels` (two clamps: the 1.5 MP pre-pad
+working image and the 1 MP reference canvas, both on the 16 px grid),
+`GetImageSize`, `EmptyFlux2LatentImage`, `VAE Encode/Decode`, `ReferenceLatent`,
+`ConditioningZeroOut`, `SamplerCustomAdvanced`, `CFGGuider`, `KSamplerSelect`,
+`ColorMatch`; output: `Random Preview Image`.
 
 ### 5.2.2 Crop — `crop_image.json`
 

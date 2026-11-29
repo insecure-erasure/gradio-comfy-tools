@@ -35,13 +35,13 @@ backend stays free of image handling.
 **Acceptance.** An input above 2 MP runs clamped (aspect ratio preserved,
 multiple-of-16), and an input below it renders at its native size.
 
-## 2. FLUX.2 edit: make the 1 MP source scale conditional (and 16-aligned)
+## 2. FLUX.2 edit: make the 1 MP source scale conditional
 
 **Why.** `edit_image.json` clamps the source with `ImageScaleToTotalPixels`
-(`megapixels: 1`, `resolution_steps: 1`), which is unconditional — a source
-below 1 MP is upscaled as well — and rounding to 1 px leaves width/height off
-the 16 grid the family uses. (The Qwen edit graph already uses the same node
-at `resolution_steps: 16`, but it is still unconditional.)
+(`megapixels: 1`, `resolution_steps: 16`), which is unconditional: a source
+below 1 MP is upscaled as well. The grid is already aligned (a source above
+the budget is scaled on multiples of 16), so only the "don't upscale" part is
+missing.
 
 **What is wanted.** The same behavior described in item 1, at the FLUX.2
 budget: only downscale when `width × height > 1 000 000`, preserving the

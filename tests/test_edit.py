@@ -389,6 +389,23 @@ def test_flux2_honours_the_selected_checkpoint(wf):
     )
 
 
+def test_flux2_edit_source_scale_stays_on_the_16_grid(wf):
+    """FLUX.2 needs multiples of 16 (16x VAE, patch_size 1).
+
+    ``ImageScaleToTotalPixels`` is the unconditional 1 MP budget clamp;
+    ``resolution_steps: 16`` keeps the dims on the family grid so ``VAE
+    Encode`` never silently centre-crops the source and ``Empty Flux 2
+    Latent`` / ``Flux2Scheduler`` see the same numbers as the encoder.
+    """
+    scale_id = _id_by_title(wf, "ImageScaleToTotalPixels")
+    scale = wf[scale_id]
+    assert scale["class_type"] == "ImageScaleToTotalPixels"
+    assert scale["inputs"]["megapixels"] == 1
+    assert scale["inputs"]["resolution_steps"] == 16
+    assert scale["inputs"]["image"] == [_id_by_title(wf, "Load Image (URL/Path)"), 0]
+    assert _node_by_title(wf, "VAE Encode")["inputs"]["pixels"] == [scale_id, 0]
+
+
 def test_restore_composition_is_per_family_and_lives_in_the_workflows(qwf, wf):
     """Each graph owns its restore text + the blank-line join; nothing is
     composed in Python."""
