@@ -38,7 +38,7 @@ def test_build_workflow_edit_filename(wf):
     assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 5
     assert nodes["Flux2Scheduler"]["inputs"]["steps"] == 8
     assert meta["mode"] == "edit"
-    assert meta["restore_lora"] is False
+    assert meta["restore_lora"] is None
 
 
 def test_build_workflow_preserves_uint64_seed(wf):
@@ -77,29 +77,33 @@ def _restore_text(built: dict, concat_id: str, prefix_id: str) -> str:
 
 
 def test_build_workflow_restore(wf):
-    built, meta = build_workflow(wf, image="ComfyUI_prev_00001_.png", mode="restore")
+    built, meta = build_workflow(
+        wf, image="ComfyUI_prev_00001_.png", mode="restore",
+        restore_lora="flux2/Flux2-Klein-Image-RestoreV1.safetensors",
+    )
     nodes = resolve_workflow(built)
-    # restoration prompt prefix
-    # The backend only flips the boolean; the graph holds the restore text.
+    # The graph composes the prompt; the backend only flips the boolean.
     assert nodes["Prompt"]["inputs"]["value"] == ""
     assert nodes[RESTORE_MODE_TITLE]["inputs"]["value"] is True
     assert nodes["Restore prompt"]["inputs"]["value"].startswith("restore the image quality")
-    # The restore LoRA is NOT appended by the backend any more: the graph owns
-    # it ("Restore LoRA" + "Model selector", driven by Restore mode).
+    # The restore LoRA goes through the Power Lora Loader (dynamic slots, so
+    # an unresolved name cannot fail prompt validation).
     loader = nodes["Power Lora Loader (rgthree)"]["inputs"]
-    assert loader["lora_1"]["on"] is False
-    assert nodes["Restore LoRA"]["inputs"]["lora_name"] == (
-        "flux2/Flux2-Klein-Image-RestoreV1.safetensors"
-    )
-    assert nodes["Restore LoRA"]["inputs"]["model"] == ["231", 0]
-    assert nodes["Model selector"]["inputs"]["switch"] == ["259", 0]
-    assert nodes["Model selector"]["inputs"]["on_true"] == ["261", 0]
-    assert built["234"]["inputs"]["model"] == ["262", 0]
-    assert meta["restore_lora"] is True
+    assert loader["lora_1"]["on"] is True
+    assert loader["lora_1"]["lora"] == "flux2/Flux2-Klein-Image-RestoreV1.safetensors"
+    assert loader["lora_1"]["strength"] == 1.0
+    # No LoraLoaderModelOnly in the graph: only the Power Lora Loader loads
+    # LoRAs, and it is fed straight from the UNET.
+    assert built["234"]["inputs"]["model"] == ["231", 0]
+    assert not [n for n in built.values() if n["class_type"] == "LoraLoaderModelOnly"]
+    assert meta["restore_lora"] == "flux2/Flux2-Klein-Image-RestoreV1.safetensors"
 
 
 def test_build_workflow_restore_with_prompt(wf):
-    built, _ = build_workflow(wf, image="ComfyUI_prev_00001_.png", mode="restore", prompt="keep the colors")
+    built, _ = build_workflow(
+        wf, image="ComfyUI_prev_00001_.png", mode="restore", prompt="keep the colors",
+        restore_lora="flux2/Flux2-Klein-Image-RestoreV1.safetensors",
+    )
     nodes = resolve_workflow(built)
     # The user's text goes into Prompt; the graph joins its own restore text.
     assert nodes["Prompt"]["inputs"]["value"] == "keep the colors"
@@ -107,19 +111,28 @@ def test_build_workflow_restore_with_prompt(wf):
     assert nodes["Restore prompt"]["inputs"]["value"].startswith("restore the image quality")
 
 
-def test_build_workflow_restore_keeps_only_the_user_loras(wf):
+def test_build_workflow_restore_appends_the_lora_after_the_user_ones(wf):
     built, _ = build_workflow(
         wf,
         image="ComfyUI_prev_00001_.png",
         mode="restore",
         lora_config='["user1.sft"]',
+        restore_lora="flux2/Flux2-Klein-Image-RestoreV1.safetensors",
     )
     loader = resolve_workflow(built)["Power Lora Loader (rgthree)"]["inputs"]
     assert loader["lora_1"]["lora"] == "user1.sft"
     assert loader["lora_1"]["on"] is True
-    # No extra slot for the restore LoRA: it lives in the graph now.
-    assert loader["lora_2"]["on"] is False
-    assert loader["lora_2"]["lora"] == ""
+    # The restore LoRA is appended LAST, in its own slot.
+    assert loader["lora_2"]["lora"] == "flux2/Flux2-Klein-Image-RestoreV1.safetensors"
+    assert loader["lora_2"]["on"] is True
+    assert loader["lora_2"]["strength"] == 1.0
+
+
+def test_build_workflow_edit_never_adds_the_restore_lora(wf):
+    built, meta = build_workflow(wf, image="a.png", mode="edit", prompt="hi")
+    loader = resolve_workflow(built)["Power Lora Loader (rgthree)"]["inputs"]
+    assert loader["lora_1"]["on"] is False
+    assert meta["restore_lora"] is None
 
 
 def test_build_workflow_color_match_strength(wf):
@@ -311,6 +324,7 @@ def test_qwen21_restore_composes_in_the_graph(qwf):
 
     built, meta = build_workflow(
         qwf, family="qwen21", image="a.png", mode="restore", prompt="extra detail",
+        restore_lora="qwen21/qwen-image-2.1-restore.safetensors",
     )
     nodes = resolve_qwen21_workflow(built)
     assert nodes["Prompt"]["inputs"]["value"] == "extra detail"
@@ -321,23 +335,17 @@ def test_qwen21_restore_composes_in_the_graph(qwf):
     assert built["667"]["inputs"]["delimiter"] == "\n\n"
     # The FLUX wording never leaks into the Qwen family.
     assert "restore the image quality" not in sentence
-    # The graph also owns the restore LoRA, picked by the same boolean.
-    assert nodes["Restore LoRA"]["inputs"]["lora_name"] == (
-        "qwen21/qwen-image-2.1-restore.safetensors"
-    )
-    assert nodes["Restore LoRA"]["inputs"]["strength_model"] == 1
-    assert nodes["Restore LoRA"]["inputs"]["model"] == ["655:652", 0]
-    assert nodes["Model selector"]["inputs"]["switch"] == ["668", 0]
-    assert nodes["Model selector"]["inputs"]["on_false"] == ["655:652", 0]
-    assert nodes["Model selector"]["inputs"]["on_true"] == ["670", 0]
-    # ...and the user's LoRA slots stack on top of that selector.
-    assert built["492"]["inputs"]["model"] == ["671", 0]
-    # The backend injects NO LoRA of its own for restore.
-    assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
+    # The restore LoRA goes in the Power Lora Loader (dynamic slots), fed
+    # straight from the checkpoint branch; no LoraLoaderModelOnly for it.
+    loader = nodes["Power Lora Loader (rgthree)"]["inputs"]
+    assert loader["lora_1"]["lora"] == "qwen21/qwen-image-2.1-restore.safetensors"
+    assert loader["lora_1"]["on"] is True
+    assert loader["lora_1"]["strength"] == 1.0
+    assert built["492"]["inputs"]["model"] == ["655:652", 0]
+    assert [n["_meta"]["title"] for n in built.values()
+            if n["class_type"] == "LoraLoaderModelOnly"] == ["Load LoRA"]  # the Omni branch's
     assert meta["mode"] == "restore"
-    # Restore mode applies the graph's own restore LoRA (nothing injected).
-    assert meta["restore_lora"] is True
-    assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
+    assert meta["restore_lora"] == "qwen21/qwen-image-2.1-restore.safetensors"
 
 
 def test_flux2_honours_the_selected_checkpoint(wf):
@@ -353,8 +361,14 @@ def test_restore_composition_is_per_family_and_lives_in_the_workflows(qwf, wf):
     composed in Python."""
     from tools.edit import resolve_qwen21_workflow
 
-    built_q, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="restore", prompt="  ")
-    built_f, _ = build_workflow(wf, image="a.png", mode="restore", prompt="  ")
+    built_q, _ = build_workflow(
+        qwf, family="qwen21", image="a.png", mode="restore", prompt="  ",
+        restore_lora="qwen21/qwen-image-2.1-restore.safetensors",
+    )
+    built_f, _ = build_workflow(
+        wf, image="a.png", mode="restore", prompt="  ",
+        restore_lora="flux2/Flux2-Klein-Image-RestoreV1.safetensors",
+    )
 
     # Both graphs: constant → concat(delim "\n\n") → selector → encoder
     assert resolve_qwen21_workflow(built_q)["Prompt"]["inputs"]["value"] == ""
@@ -390,27 +404,10 @@ def test_flux2_prompt_has_no_scaffolding(wf):
     assert "## Edition description" not in json.dumps(built)
     assert "## Features preservation" not in json.dumps(built)
     # Restore: same prompt injection, the graph adds its own sentence.
-    built, _ = build_workflow(wf, image="a.png", mode="restore", prompt="make him smile")
+    built, _ = build_workflow(
+        wf, image="a.png", mode="restore", prompt="make him smile",
+        restore_lora="flux2/Flux2-Klein-Image-RestoreV1.safetensors",
+    )
     assert built["249"]["inputs"]["value"] == "make him smile"
     assert built["259"]["inputs"]["value"] is True
     assert built["221"]["inputs"]["text"] == ["260", 0]
-
-
-def test_restore_loras_are_family_prefixed(wf, qwf):
-    """ComfyUI matches lora_name EXACTLY against its list.
-
-    The FLUX restore LoRA lives in `flux2/` and the Qwen one in `qwen21/`; a
-    bare filename makes ComfyUI reject the whole prompt with
-    "Value not in list: lora_name" (seen in the wild), and a Windows separator
-    would break on the ComfyUI host.
-    """
-    for workflow, prefix in ((wf, "flux2/"), (qwf, "qwen21/")):
-        names = [
-            node["inputs"]["lora_name"]
-            for node in workflow.values()
-            if node["class_type"] in ("LoraLoaderModelOnly", "LoraLoader")
-        ]
-        assert names, "no LoRA loader found"
-        for name in names:
-            assert name.startswith(prefix), f"{name} is not in {prefix}"
-            assert "\\" not in name, f"{name} uses a Windows separator"
