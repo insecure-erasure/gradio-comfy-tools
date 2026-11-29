@@ -209,7 +209,8 @@ Precedence: `UI control / global setting  >  workflow default`
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model family dropdown | `family` (zimage / krea2 / flux2 / qwen21 / qwen21_omni) | `Load Diffusion Model`, `Load CLIP`, `Load VAE` (models from the family config) |
+| Model family dropdown | `family` (zimage / krea2 / flux2 / qwen21) | `Load Diffusion Model`, `Load CLIP`, `Load VAE` (models from the family config) |
+| Base model dropdown (only when the family has several checkpoints) | `base_model` (name or file; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
@@ -217,26 +218,30 @@ Precedence: `UI control / global setting  >  workflow default`
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | LoRAs (advanced modal: `LoRA config (JSON)`) | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar) | `prompt` | `Prompt` → `CLIP Text Encode (Prompt)` |
-| Modal: Model name | `model` (.safetensors, overrides the family default) | `Load Diffusion Model` |
+| Modal: Model name | `model` (.safetensors, free-form file override) | `Load Diffusion Model` (or the active Qwen branch) |
 | Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; the Qwen Image 2.1 pair always runs `qwen_image_21.json`, where the toggle is a node input (see below) |
 
 Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `Switch (SIGMAS)`, `VAE Decode`; output: `Random Preview Image`.
 
-**Qwen Image 2.1 / Chatrlabs Omni** (`qwen21`, `qwen21_omni`) do NOT use
-`smart_generate_image.json`: both modes run `workflows/qwen_image_21.json`, a
-single graph with two checkpoints and an `Increase randomness` input. See
-"qwen_image_21 mapping" below.
+**Qwen Image 2.1** (`qwen21`) does NOT use `smart_generate_image.json`: both
+modes run `workflows/qwen_image_21.json`, a single graph with TWO checkpoints
+and an `Increase randomness` input. See "qwen_image_21 mapping" below.
 
-**Family config** (single source: `FAMILY_CONFIGS` in `tools/generate.py`;
-`MODEL_CONFIGS` is the derived standard view):
+**A family groups the checkpoints that can run its workflow**:
+`FAMILY_CONFIGS[family]["base_models"]` maps a display name to the model file
+(plus, for Qwen, the `Custom Combo` option), and `default_base_model` names the
+one used when the request does not pick any. `resolve_base_model()` accepts
+the display name or the file and rejects a file from another family, so a
+checkpoint can never be injected into a workflow that cannot run it. The
+derived views: `FAMILY_BASE_MODELS`, `DEFAULT_BASE_MODELS` and
+`MODEL_CONFIGS["model"]` (the default checkpoint of each family).
 
-| Family | Model | Text encoder | VAE | vae_scale | cfg | steps | sampler | scheduler |
+| Family | Checkpoints (`base_models`) | Text encoder | VAE | vae_scale | cfg | steps | sampler | scheduler |
 |---|---|---|---|---|---|---|---|---|
-| Z-Image Turbo | zImageTurbo-mxfp8.safetensors | qwen3_4b_instruct_2507_mxfp8 | Z-Image_half_natural_vae | 16 | 1.0 | 9 | euler | simple |
-| Krea 2 | krea2_turbo_mixed_nvfp4 | qwen3_vl_4b_instruct_mxfp8 | qwen_image_vae | 16 | 1.0 | 8 | euler | simple |
-| FLUX.2 Klein | flux-2-klein-9b-nvfp4 | qwen_3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
-| Qwen Image 2.1 | qwen_image_2.1_turbo_mxfp8_simple | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
-| Uncensored Omni | qwen-image-2.1-step90000-MXFP8-simple (+ omni turbo LoRA) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
+| Z-Image Turbo | `Z-Image Turbo` → zImageTurbo-mxfp8 | qwen3_4b_instruct_2507_mxfp8 | Z-Image_half_natural_vae | 16 | 1.0 | 9 | euler | simple |
+| Krea 2 | `Krea 2` → krea2_turbo_mixed_nvfp4 | qwen3_vl_4b_instruct_mxfp8 | qwen_image_vae | 16 | 1.0 | 8 | euler | simple |
+| FLUX.2 Klein | `FLUX.2 Klein` → flux-2-klein-9b-nvfp4 | qwen_3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
+| Qwen Image 2.1 | `Qwen Image 2.1` → qwen_image_2.1_turbo_mxfp8_simple (combo 0) · `Uncensored Omni` → qwen-image-2.1-step90000-MXFP8-simple + omni turbo LoRA (combo 1) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
 
 `steps` accepts **1–50** (`MIN_STEPS` / `MAX_STEPS`). The ceiling covers
 undistilled checkpoints: FLUX.2 \[klein] Base is not step-distilled and BFL
@@ -245,7 +250,7 @@ The GUI's `👣 Steps` stepper uses the same bounds (`MIN_GEN_STEPS` /
 `MAX_GEN_STEPS` in `static/js/state.js`), so a value the user can pick reaches
 the workflow unchanged.
 
-**Exceptions — `fixed_steps`.** The Qwen Image 2.1 pair pins its step count
+**Exceptions — `fixed_steps`.** Qwen Image 2.1 pins its step count
 (8, or 9 with `Increase randomness`) because the schedule depends on it: the
 turbo branch's `ManualSigmas` list *is* the schedule and silently overrides
 whatever number reaches the graph. `FAMILY_CONFIGS[...]["standard"]
@@ -286,8 +291,7 @@ view):
 | Z-Image Turbo | `dit_var.json` | zImageTurbo-mxfp8 / qwen3_4b_instruct_2507_mxfp8 / Z-Image_half_natural_vae | 10 | 0.105 | 16 |
 | Krea 2 | `dit_var.json` | krea2_turbo_mixed_nvfp4 / qwen3_vl_4b_instruct_mxfp8 / qwen_image_vae | 9 | 0.112 | 16 |
 | FLUX.2 Klein | `flux2_var.json` | flux-2-klein-9b-nvfp4 / qwen_3_8b_nvfp4 / flux2-vae-small-bf16 | 7 | 0.13 | 16 |
-| Qwen Image 2.1 | `qwen_image_21.json` | qwen_image_2.1_turbo_mxfp8_simple / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
-| Uncensored Omni | `qwen_image_21.json` | qwen-image-2.1-step90000-MXFP8-simple + omni turbo LoRA / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
+| Qwen Image 2.1 (both checkpoints) | `qwen_image_21.json` | turbo or Omni / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
 
 Why 16: the official Krea-2 inference code aligns width/height to a multiple
 of 16 (Qwen-Image VAE 8× × Krea-2 patch size 2), and FLUX.2 uses a 16× VAE
@@ -325,11 +329,12 @@ to avoid that padding.
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (used by stage 1) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.13 |
 
-**qwen_image_21 mapping** (Qwen Image 2.1 / Uncensored Omni, both modes):
+**qwen_image_21 mapping** (Qwen Image 2.1 + Uncensored Omni, both modes):
 
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model dropdown | `family` (qwen21 / qwen21_omni) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
+| Model dropdown | `family` (qwen21) | `Load CLIP` / `Load VAE` |
+| Base model dropdown | `base_model` (`Qwen Image 2.1` / `Uncensored Omni`, or the file) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
 | Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |
@@ -340,6 +345,7 @@ to avoid that padding.
 | Modal: Increase randomness | `variability` | `Increase randomness` (`593`) → split step 0/1, `ManualSigmas` pair, Omni step count, stage-2 latent and stage-2 noise |
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (same timestep-gated `ConditioningCombine` as `dit_var.json`) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.11 |
+| — (per checkpoint) | — | `Custom Combo` index/choice from `base_models[name]`; the Omni branch's turbo LoRA (`Load LoRA`) stays wired |
 
 FLUX.2 writes the seed to `RandomNoise.noise_seed` and preserves the full
 uint64 range. Every tool preserves the max of its target node (uint64 for

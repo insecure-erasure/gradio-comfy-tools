@@ -193,28 +193,38 @@ Full-screen app (`100dvh`, no page scroll), in columns:
 
 Toolbar (nav): Model dropdown + ⚙️ + ↺.
 
-| Model | auto steps | vae scale |
-|---|---|---|
-| Krea 2 (default) | 8 | 16 |
-| FLUX.2 Klein | 6 | 16 |
-| Z-Image Turbo | 9 | 16 |
-| Qwen Image 2.1 | 8 (locked) | 16 |
-| Uncensored Omni | 8 (locked) | 16 |
+| Model | base models | auto steps | vae scale |
+|---|---|---|---|
+| Krea 2 (default) | Krea 2 | 8 | 16 |
+| FLUX.2 Klein | FLUX.2 Klein | 6 | 16 |
+| Z-Image Turbo | Z-Image Turbo | 9 | 16 |
+| Qwen Image 2.1 | Qwen Image 2.1 (default) · Uncensored Omni | 8 (locked) | 16 |
 
 With **Increase randomness** enabled the step budget and rounding come from
 the variability config instead: Z-Image Turbo 10 steps / 16, Krea 2 9 steps /
-16, FLUX.2 7 steps / 16, Qwen Image 2.1 / Omni 9 steps / 16.
+16, FLUX.2 7 steps / 16, Qwen Image 2.1 9 steps / 16.
 
-The per-family defaults (labels, auto steps, VAE scale and variability step
-budget) come from `FAMILY_DEFAULTS` in `static/js/state.js`, the frontend
-mirror of `FAMILY_CONFIGS` in `tools/generate.py`. The toolbar options are
-built from that object; `tabs.js` no longer carries `data-steps`/`data-vae`.
+The per-family defaults (labels, auto steps, VAE scale, variability step
+budget and checkpoints) come from `FAMILY_DEFAULTS` in `static/js/state.js`,
+the frontend mirror of `FAMILY_CONFIGS` in `tools/generate.py`. The toolbar
+options are built from that object; `tabs.js` no longer carries
+`data-steps`/`data-vae`.
 
-**Qwen Image 2.1 / Uncensored Omni use `fixedSteps: true`**: their workload
-is pinned by the workflow's sigma schedule (the turbo branch's `ManualSigmas`
-list *is* the schedule), so `syncVariabilitySteps()` writes 8 (or 9 with
-randomness) and disables the 👣 input + its −/+ buttons. The stepper is
-re-enabled when switching to any other family.
+**Base model select.** When the family lists more than one checkpoint
+(`baseModels`), the toolbar shows a second select next to *Model*
+(`#genBaseModel`, sent as `base_model`); it is hidden — not removed — for the
+single-checkpoint families. The chosen checkpoint is remembered in
+`toolbarValues.genBaseModel` (persisted) and survives a round-trip through
+another family; a value that does not belong to the active family falls back
+to `defaultBaseModel`. Switching checkpoint does not recalculate steps or
+resolution: it only changes which weights (and, for Qwen, which sigma source)
+the workflow loads.
+
+**Qwen Image 2.1 uses `fixedSteps: true`**: the workload is pinned by the
+workflow's sigma schedule (the turbo checkpoint's `ManualSigmas` list *is* the
+schedule), so `syncVariabilitySteps()` writes 8 (or 9 with randomness) and
+disables the 👣 input + its −/+ buttons. The stepper is re-enabled when
+switching to any other family.
 
 **Parameter chips** (overlaid on the prompt textarea — the params pane is
 empty and the prompt fills it; see also deviation 14):
