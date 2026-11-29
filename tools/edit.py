@@ -45,14 +45,14 @@ QWEN21_WORKFLOW_FILE = "workflows/qwen_image_21_edit.json"
 COLOR_MATCH_TITLE = "Color Match"
 MIN_COLOR_MATCH, MAX_COLOR_MATCH = 0.0, 1.0
 
-_RESTORE_LORA_NAME = "Flux2-Klein-Image-RestoreV1.safetensors"
 # Restore mode is a WORKFLOW-side composition: each graph holds its own
 # "Restore prompt" constant, joins it to the "Prompt" primitive with a blank
 # line (StringConcatenate) and the "Restore mode" boolean selects between the
 # plain prompt (edit) and that pair (restore) via "Prompt selector". The Qwen
-# graph also owns the restore LoRA: "Restore LoRA" (LoraLoaderModelOnly on the
-# selected checkpoint) is picked by the same boolean through "Model selector",
-# before the user's Power Lora Loader slots.
+# graphs also own their restore LoRA: "Restore LoRA" (LoraLoaderModelOnly on the
+# loaded checkpoint: Flux2-Klein-Image-RestoreV1 for FLUX.2,
+# qwen21/qwen-image-2.1-restore for Qwen) is picked by the same boolean through
+# "Model selector", before the user's Power Lora Loader slots.
 # The backend only fills the "Prompt" primitive and flips the boolean.
 RESTORE_MODE_TITLE = "Restore mode"
 
@@ -130,6 +130,8 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Prompt",
         "Restore prompt",
         RESTORE_MODE_TITLE,
+        "Restore LoRA",
+        "Model selector",
         "RandomNoise",
         "Flux2Scheduler",
         "Power Lora Loader (rgthree)",
@@ -226,7 +228,8 @@ def build_qwen21_workflow(
         # assume a requested step count was honoured.
         "steps": None,
         "color_match": None,
-        "restore_lora": False,
+        # Restore mode applies the graph's "Restore LoRA" (not injected here).
+        "restore_lora": restore,
         "workflow": "qwen_image_21_edit.json",
     }
     return wf, meta
@@ -275,10 +278,9 @@ def build_workflow(
     color_match = _color_match_strength(color_match)
     restore = mode == "restore"
 
-    # Restore mode: the restoration LoRA is appended after the user's LoRAs.
-    # The PROMPT is composed by the workflow (see RESTORE_MODE_TITLE).
-    if restore:
-        loras = list(loras) + [{"name": _RESTORE_LORA_NAME, "strength": 1.0}]
+    # Restore mode: both the restoration LoRA and the prompt live in the graph
+    # ("Restore LoRA" / "Prompt selector", driven by RESTORE_MODE_TITLE); the
+    # backend only flips the boolean below.
     value = prompt.strip()
 
     base_name, base_entry = resolve_base_model(family, base_model)
@@ -292,7 +294,7 @@ def build_workflow(
     nodes["Load Diffusion Model"]["inputs"]["unet_name"] = base_entry["file"]
 
     # Prompt: the user's text only; "Restore mode" lets the graph add its own
-    # restore sentence + blank line.
+    # restore sentence + blank line and its restore LoRA.
     nodes["Prompt"]["inputs"]["value"] = value
     nodes[RESTORE_MODE_TITLE]["inputs"]["value"] = restore
 

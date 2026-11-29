@@ -7,7 +7,6 @@ import json
 import pytest
 
 from tools.edit import (
-    _RESTORE_LORA_NAME,
     RESTORE_MODE_TITLE,
     build_workflow,
     load_workflow,
@@ -85,10 +84,17 @@ def test_build_workflow_restore(wf):
     assert nodes["Prompt"]["inputs"]["value"] == ""
     assert nodes[RESTORE_MODE_TITLE]["inputs"]["value"] is True
     assert nodes["Restore prompt"]["inputs"]["value"].startswith("restore the image quality")
-    # restore LoRA appended last
+    # The restore LoRA is NOT appended by the backend any more: the graph owns
+    # it ("Restore LoRA" + "Model selector", driven by Restore mode).
     loader = nodes["Power Lora Loader (rgthree)"]["inputs"]
-    assert loader["lora_1"]["on"] is True
-    assert loader["lora_1"]["lora"] == _RESTORE_LORA_NAME
+    assert loader["lora_1"]["on"] is False
+    assert nodes["Restore LoRA"]["inputs"]["lora_name"] == (
+        "Flux2-Klein-Image-RestoreV1.safetensors"
+    )
+    assert nodes["Restore LoRA"]["inputs"]["model"] == ["231", 0]
+    assert nodes["Model selector"]["inputs"]["switch"] == ["259", 0]
+    assert nodes["Model selector"]["inputs"]["on_true"] == ["261", 0]
+    assert built["234"]["inputs"]["model"] == ["262", 0]
     assert meta["restore_lora"] is True
 
 
@@ -101,7 +107,7 @@ def test_build_workflow_restore_with_prompt(wf):
     assert nodes["Restore prompt"]["inputs"]["value"].startswith("restore the image quality")
 
 
-def test_build_workflow_restore_loras_before_restore_lora(wf):
+def test_build_workflow_restore_keeps_only_the_user_loras(wf):
     built, _ = build_workflow(
         wf,
         image="ComfyUI_prev_00001_.png",
@@ -110,8 +116,10 @@ def test_build_workflow_restore_loras_before_restore_lora(wf):
     )
     loader = resolve_workflow(built)["Power Lora Loader (rgthree)"]["inputs"]
     assert loader["lora_1"]["lora"] == "user1.sft"
-    assert loader["lora_2"]["lora"] == _RESTORE_LORA_NAME
-    assert loader["lora_2"]["on"] is True
+    assert loader["lora_1"]["on"] is True
+    # No extra slot for the restore LoRA: it lives in the graph now.
+    assert loader["lora_2"]["on"] is False
+    assert loader["lora_2"]["lora"] == ""
 
 
 def test_build_workflow_color_match_strength(wf):
@@ -327,7 +335,8 @@ def test_qwen21_restore_composes_in_the_graph(qwf):
     # The backend injects NO LoRA of its own for restore.
     assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
     assert meta["mode"] == "restore"
-    assert meta["restore_lora"] is False
+    # Restore mode applies the graph's own restore LoRA (nothing injected).
+    assert meta["restore_lora"] is True
     assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
 
 
