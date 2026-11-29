@@ -23,10 +23,9 @@ function generateImage() {
   // Advanced modal (⚙️): LoRA config + optional model override
   const adv = (window.advancedValues && window.advancedValues.generate) || {};
   const loraConfig = adv.lora || '[]';
-  const model = adv.model || '';
-  // Base model (checkpoint) chosen in ⚙️; '' lets the backend use the
-  // family default. A value left over from another family is dropped here so
-  // the API never receives a checkpoint it cannot run.
+  // Checkpoint of the family, chosen in ⚙️ ("Model"); '' lets the backend use
+  // the family default. A value left over from another family is dropped here
+  // so the API never receives a checkpoint it cannot run.
   const baseModels = baseModelsFor(family);
   const baseModel = baseModels.includes(adv.base_model || '') ? adv.base_model : '';
   // "Increase randomness" only applies to the families whose workflow can be
@@ -67,7 +66,7 @@ function generateImage() {
 
   api('/api/generate', {
     family, prompt, aspect_ratio: ar, megapixel: parseFloat(mp),
-    steps: parseInt(steps), seed, lora_config: loraConfig, model,
+    steps: parseInt(steps), seed, lora_config: loraConfig,
     base_model: baseModel, variability, initial_conditioning: initialConditioning,
   }).then(res => {
     finalizeGenerate(res);

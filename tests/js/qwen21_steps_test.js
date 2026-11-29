@@ -105,33 +105,41 @@ test('a locked stepper ignores the +/- buttons', () => {
   assert.strictEqual(input.value, '8');
 });
 
-// ── base model (checkpoint) in the ⚙️ advanced modal ──────────────────────
+// ── ⚙️ "Model": the checkpoints of the selected family ────────────────────
 
-test('qwen21 exposes both checkpoints in the modal, default = turbo one', () => {
-  toolbarValues.genFamily = 'qwen21';
-  const fields = generateFields();
-  // The checkpoint comes BEFORE the free-form model override.
-  assert.strictEqual(fields[0].label, 'Base model');
-  assert.deepStrictEqual(fields[0].options, ['Qwen Image 2.1', 'Uncensored Omni']);
-  assert.strictEqual(fields[0].key, 'base_model');
-  assert.strictEqual(fields[0].default, 'Qwen Image 2.1');
-  assert.strictEqual(fields[1].label, 'Model name');
+test('the Model field lists only the checkpoints of the active family', () => {
+  for (const [family, models] of [
+    ['krea2', ['Krea 2']],
+    ['flux2', ['FLUX.2 Klein']],
+    ['zimage', ['Z-Image Turbo']],
+    ['qwen21', ['Qwen Image 2.1', 'Uncensored Omni']],
+  ]) {
+    toolbarValues.genFamily = family;
+    const field = generateFields()[0];
+    assert.strictEqual(field.label, 'Model', family);
+    assert.strictEqual(field.key, 'base_model', family);
+    assert.deepStrictEqual(field.options, models, family);
+    assert.strictEqual(field.default, models[0], family);
+    assert.strictEqual(field.type, 'select', family);
+  }
 });
 
-test('single-checkpoint families have no base model field', () => {
-  for (const family of ['krea2', 'zimage', 'flux2']) {
-    toolbarValues.genFamily = family;
-    const labels = generateFields().map((f) => f.label);
-    assert.ok(!labels.includes('Base model'), family);
-  }
-  assert.deepStrictEqual(baseModelsFor('krea2'), []);
-  assert.strictEqual(defaultBaseModelFor('krea2'), '');
+test('the Model options are names, not files', () => {
+  toolbarValues.genFamily = 'qwen21';
+  const html = renderField(generateFields()[0]);
+  assert.ok(!html.includes('.safetensors'));
+  // No "— default —" escape hatch: the family default is pre-selected.
+  assert.ok(!html.includes('— default —'));
+  assert.ok(html.includes('<option value="Qwen Image 2.1" selected>'));
+  assert.ok(html.includes('<option value="Uncensored Omni">'));
 });
 
 test('the helpers mirror the family config', () => {
   assert.deepStrictEqual(baseModelsFor('qwen21'), ['Qwen Image 2.1', 'Uncensored Omni']);
+  assert.deepStrictEqual(baseModelsFor('zimage'), ['Z-Image Turbo']);
   assert.strictEqual(defaultBaseModelFor('qwen21'), 'Qwen Image 2.1');
-  assert.strictEqual(baseModelsFor('nope').length, 0);
+  assert.strictEqual(defaultBaseModelFor('zimage'), 'Z-Image Turbo');
+  assert.deepStrictEqual(baseModelsFor('nope'), []);
 });
 
 test('a checkpoint from another family is never sent to the API', () => {

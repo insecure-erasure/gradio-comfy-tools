@@ -210,16 +210,22 @@ the frontend mirror of `FAMILY_CONFIGS` in `tools/generate.py`. The toolbar
 options are built from that object; `tabs.js` no longer carries
 `data-steps`/`data-vae`.
 
-**Base model** lives in the ⚙️ advanced modal, not in the toolbar: when the
-active family lists more than one checkpoint (`baseModels`) the modal opens
-with a *Base model* select above *Model name*, pre-selected to
-`defaultBaseModel` and persisted with the rest of `advancedValues.generate`
-(no extra toolbar dropdown). Families with a single checkpoint do not show the
-field at all. `generateImage()` drops a `base_model` that does not belong to
-the active family (the same membership check the backend applies), so a pick
-remembered from another family can never reach the API. Switching checkpoint
-does not recalculate steps or resolution: it only changes which weights (and,
-for Qwen, which sigma source) the workflow loads.
+**Two levels, one dropdown each.** The toolbar's *Model* dropdown selects the
+**family** (Krea 2, FLUX.2 Klein, Z-Image Turbo, Qwen Image 2.1). Inside the ⚙️
+advanced modal, the **Model** field lists **only the checkpoints of that
+family** — by name, not by file: `Krea 2`, `FLUX.2 Klein`, `Z-Image Turbo`, or
+`Qwen Image 2.1` / `Uncensored Omni`. `defaultBaseModel` is pre-selected and the
+choice is persisted with the rest of `advancedValues.generate` as
+`base_model`.
+
+The Generate tab no longer shows ComfyUI's diffusion-model file list, so there
+is no filename override there (Edit keeps its own *Model name* file select).
+`generateImage()` drops a `base_model` that does not belong to the active
+family (the same membership check the backend applies), so a pick remembered
+from another family can never reach the API. Switching checkpoint does not
+recalculate steps or resolution: it only changes which weights — and, for
+Qwen, which sigma source (the backend maps the name to the graph's `Custom
+Combo` index) — the workflow loads.
 
 **Qwen Image 2.1 uses `fixedSteps: true`**: the workload is pinned by the
 workflow's sigma schedule (the turbo checkpoint's `ManualSigmas` list *is* the

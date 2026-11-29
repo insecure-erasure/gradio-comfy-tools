@@ -18,8 +18,9 @@ let currentModalTab = null;
 const modalConfigs = {
   generate: {
     title: 'Generate Image',
+    // Rebuilt by generateFields() (the Model list depends on the family).
     fields: [
-      { label: 'Model name', type: 'select', key: 'model', placeholder: 'Default from model family (e.g. zImageTurbo-mxfp8.safetensors)' },
+      { label: 'Model', type: 'select', key: 'base_model' },
       { label: 'LoRA config', type: 'lora', path: 'main' },
     ]
   },
@@ -85,20 +86,17 @@ function videoFields() {
 function generateFields() {
   const family = toolbarValues.genFamily;
   const baseModels = typeof baseModelsFor === 'function' ? baseModelsFor(family) : [];
-  const fields = [];
-  // Checkpoint of the family (only when it has more than one: Qwen Image 2.1
-  // ships the turbo checkpoint and Uncensored Omni).
-  if (baseModels.length > 1) {
-    fields.push({
-      label: 'Base model', type: 'select', key: 'base_model',
+  // MODEL: only the checkpoints of the family selected in the toolbar, by
+  // NAME (not by file). The backend maps the name to its file and, for the
+  // Qwen graph, to the Custom Combo index that swaps UNET + sigma source.
+  const fields = [
+    {
+      label: 'Model', type: 'select', key: 'base_model',
       options: baseModels,
-      default: (FAMILY_DEFAULTS[family] || {}).defaultBaseModel || baseModels[0],
-    });
-  }
-  fields.push(
-    { label: 'Model name', type: 'select', key: 'model', placeholder: 'Default from model family (e.g. zImageTurbo-mxfp8.safetensors)' },
+      default: defaultBaseModelFor(family),
+    },
     { label: 'LoRA config', type: 'lora', path: 'main' },
-  );
+  ];
   if (VARIABILITY_FAMILIES.includes(toolbarValues.genFamily)) {
     fields.push({ label: 'Increase randomness', type: 'checkbox', key: 'variability', onchange: 'onVariabilityToggle(this)' });
     fields.push({ type: 'text', key: 'initial_conditioning', placeholder: 'initial conditioning', disabled: true });
@@ -346,9 +344,8 @@ function saveAdvanced() {
         mapped.loraSets[path] = loraSetsToJson(path);
         mapped.lora = mapped.loraSets[path];
       } else if (f.type === 'select') {
-        if (label === 'Model name') mapped.model = values['model'] || values[label] || '';
-        // Base model of the family ('' = the backend default checkpoint).
-        else if (f.key) mapped[f.key] = values[f.key] || '';
+        // Model: the checkpoint of the family ('' = the backend default).
+        if (f.key) mapped[f.key] = values[f.key] || '';
       } else if (f.type === 'textarea') {
         if (label === 'Negative prompt') mapped.negative = values['negative'] || values[label] || '';
       } else if (f.type === 'checkbox') {
@@ -360,6 +357,9 @@ function saveAdvanced() {
     });
   }
 
+  // The Generate tab pins the checkpoint by name now: the old free-form file
+  // override is gone, so do not keep carrying it around.
+  if (currentModalTab === 'generate') delete mapped.model;
   window.advancedValues[currentModalTab] = mapped;
   // Generate: the variability toggle changes the effective step budget and
   // resolution rounding, so refresh those derived fields when it flips.

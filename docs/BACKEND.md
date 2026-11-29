@@ -209,8 +209,8 @@ Precedence: `UI control / global setting  >  workflow default`
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model family dropdown | `family` (zimage / krea2 / flux2 / qwen21) | `Load Diffusion Model`, `Load CLIP`, `Load VAE` (models from the family config) |
-| Modal: Base model (only when the family has several checkpoints) | `base_model` (name or file; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
+| Model family dropdown (Krea 2 / FLUX.2 Klein / Z-Image Turbo / Qwen Image 2.1) | `family` (zimage / krea2 / flux2 / qwen21) | `Load CLIP`, `Load VAE` (from the family config) |
+| Modal: **Model** — only the checkpoints of the selected family | `base_model` (name of one of its `base_models`; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
@@ -218,7 +218,7 @@ Precedence: `UI control / global setting  >  workflow default`
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | LoRAs (advanced modal: `LoRA config (JSON)`) | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar) | `prompt` | `Prompt` → `CLIP Text Encode (Prompt)` |
-| Modal: Model name | `model` (.safetensors, free-form file override) | `Load Diffusion Model` (or the active Qwen branch) |
+| Modal: Model name (Edit only) | `model` (.safetensors, free-form file override) | `Load Diffusion Model` |
 | Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; the Qwen Image 2.1 pair always runs `qwen_image_21.json`, where the toggle is a node input (see below) |
 
 Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `Switch (SIGMAS)`, `VAE Decode`; output: `Random Preview Image`.
@@ -234,7 +234,10 @@ one used when the request does not pick any. `resolve_base_model()` accepts
 the display name or the file and rejects a file from another family, so a
 checkpoint can never be injected into a workflow that cannot run it. The
 derived views: `FAMILY_BASE_MODELS`, `DEFAULT_BASE_MODELS` and
-`MODEL_CONFIGS["model"]` (the default checkpoint of each family).
+`MODEL_CONFIGS["model"]` (the default checkpoint of each family). The UI
+picks the family in the toolbar and then one of its checkpoints in the ⚙️
+"Model" dropdown (names only, no file list); `model` (a raw file) remains an
+API/CLI escape hatch that the GUI no longer sends for Generate.
 
 | Family | Checkpoints (`base_models`) | Text encoder | VAE | vae_scale | cfg | steps | sampler | scheduler |
 |---|---|---|---|---|---|---|---|---|
@@ -334,7 +337,7 @@ to avoid that padding.
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model dropdown | `family` (qwen21) | `Load CLIP` / `Load VAE` |
-| Modal: Base model | `base_model` (`Qwen Image 2.1` / `Uncensored Omni`, or the file) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
+| Modal: **Model** (`Qwen Image 2.1` / `Uncensored Omni`) | `base_model` (name; a file is also accepted by the API) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
 | Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |

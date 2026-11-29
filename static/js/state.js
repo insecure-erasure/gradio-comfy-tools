@@ -40,13 +40,26 @@ let toolbarValues = {
 // Per-family defaults for the Generate tab. Single frontend source for the
 // toolbar labels, auto steps, resolution grid and variability step budgets;
 // mirrors FAMILY_CONFIGS in tools/generate.py (keep in sync).
+// `baseModels` / `defaultBaseModel` mirror the backend's
+// FAMILY_CONFIGS[...]["base_models"]: the checkpoints that belong to the
+// family and can run its workflow. The toolbar dropdown picks the FAMILY; the
+// ⚙️ "Model" dropdown lists only that family's checkpoints.
 const FAMILY_DEFAULTS = {
-  krea2:  { label: 'Krea 2',        steps: 8,  vae: 16, varSteps: 9  },
-  flux2:  { label: 'FLUX.2 Klein',  steps: 6,  vae: 16, varSteps: 7  },
-  zimage: { label: 'Z-Image Turbo', steps: 9,  vae: 16, varSteps: 10 },
-  // Qwen Image 2.1: ONE family with two selectable base models (the graph's
-  // `Custom Combo` switches checkpoint AND sigma source, so the backend maps
-  // the name to that index — see FAMILY_CONFIGS[...]["base_models"]).
+  krea2:  {
+    label: 'Krea 2', steps: 8, vae: 16, varSteps: 9,
+    baseModels: ['Krea 2'], defaultBaseModel: 'Krea 2',
+  },
+  flux2:  {
+    label: 'FLUX.2 Klein', steps: 6, vae: 16, varSteps: 7,
+    baseModels: ['FLUX.2 Klein'], defaultBaseModel: 'FLUX.2 Klein',
+  },
+  zimage: {
+    label: 'Z-Image Turbo', steps: 9, vae: 16, varSteps: 10,
+    baseModels: ['Z-Image Turbo'], defaultBaseModel: 'Z-Image Turbo',
+  },
+  // Qwen Image 2.1: ONE family with two checkpoints. The graph's `Custom
+  // Combo` switches checkpoint AND sigma source, so the backend maps the
+  // chosen name to that index (see FAMILY_CONFIGS["qwen21"]["base_models"]).
   // `fixedSteps` pins the count: the sigma schedule (a fixed ManualSigmas
   // list for the turbo checkpoint, computed sigmas for Omni) overrides
   // whatever the stepper sends, so the UI locks it instead of lying about
