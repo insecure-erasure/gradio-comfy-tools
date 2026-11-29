@@ -383,14 +383,13 @@ Two families run through `POST /api/edit`:
 | Model dropdown | `family` (flux2 / qwen21) | workflow selection + family model stack |
 | Modal: **Model** | `base_model` (exact checkpoint file of the family; `""` = default) | `Load Diffusion Model` (FLUX.2) / the Qwen branch UNET + `Custom Combo` |
 | 📁 Upload / 🔗 previous / URL field | `image` (filename or URL) | `Load Image (URL/Path)` |
-| 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: the graph composes the prompt (see the next-but-one row) and the backend appends the restore LoRA after the user's `Power Lora Loader` slots — `flux2/Flux2-Klein-Image-RestoreV1.safetensors`, strength 1 |
+| 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: the backend only sets `Restore mode`; the graph adds its own restore prompt AND its restore LoRA — `Restore LoRA`, a dedicated `Power Lora Loader` whose single slot holds `flux2/Flux2-Klein-Image-RestoreV1.safetensors` (strength 1), picked by `Model selector` before the user's own `Power Lora Loader`. Using a Power Lora Loader (dynamic slots) rather than `LoraLoaderModelOnly` matters: a stale/mis-pathed name can never fail PROMPT validation, and the value is not enum-checked against the server list |
 | 👣 Steps | `steps` (1–15, default 6) | `Flux2Scheduler` |
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | 🎨 Color match | `color_match` (0–1; Edit default 0.25, Restore forces 0; 0 = off; step 0.01) | `Color Match` → `strength` |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar; optional in restore) | `prompt` | `Prompt` (primitive, injected verbatim, stripped) → `Prompt selector` → `CLIP Text Encode (Positive Prompt)`. No header, no scaffolding (same approach as the Qwen family) |
-| 🩹 Restore composition (in the graph) | `mode` → `Restore mode` | `Restore prompt` constant + `StringConcatenate` (delimiter = a real blank line) + `Prompt selector`: edit passes `Prompt` through, restore yields `Restore prompt` + `"\n\n"` + prompt |
-| 🩹 Restore LoRA (in the backend) | `mode` → `resolve_restore_lora()` | the basename (`Flux2-Klein-Image-RestoreV1.safetensors`) is matched against `GET /models/loras` with `_common.match_by_basename` and the installed name is injected verbatim into a `Power Lora Loader` slot (dynamic dicts: a stale name fails at execution, never at prompt validation; the verbatim name survives the `flux2/` ↔ `flux2\` separator difference) |
+| 🩹 Restore composition (in the graph) | `mode` → `Restore mode` | `Restore prompt` constant + `StringConcatenate` (delimiter = a real blank line) + `Prompt selector`: edit passes `Prompt` through, restore yields `Restore prompt` + `"\n\n"` + prompt. The same boolean drives `Model selector`, which inserts the graph's `Restore LoRA` |
 
 **UI behaviour**: pressing 🩹 Restore sends `color_match = 0` (Restore does
 not use ColorMatch for now); changing an Extend padding with at least one
@@ -412,7 +411,7 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 | 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
 | Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Sigmas selector` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` (before the cache, so it applies to the single sampler) |
-| 🩹 Restore | `mode="restore"` | prompt **composed in the graph**: `Restore prompt` constant + `StringConcatenate` (delimiter = real blank line) + `Restore mode` (boolean) + `Prompt selector`. The restore LoRA is appended by the backend to the `Power Lora Loader` slots (`qwen21/qwen-image-2.1-restore.safetensors`, strength 1), with its installed name resolved by basename against `GET /models/loras` |
+| 🩹 Restore | `mode="restore"` | **composed in the graph**: `Restore prompt` constant + `StringConcatenate` (delimiter = real blank line) + `Restore mode` (boolean) + `Prompt selector` choose between the plain prompt and `Restore prompt` + `"\n\n"` + prompt. The same boolean drives `Model selector`, which inserts `Restore LoRA` — a dedicated `Power Lora Loader` with a single slot (`qwen21/qwen-image-2.1-restore.safetensors`, strength 1) — before the user's `Power Lora Loader` slots. The backend only writes `Prompt` and flips `Restore mode` — it injects no text and no LoRA |
 | 👣 Steps | **ignored** (stepper locked in the UI) | the schedules are the technique: `ManualSigmas` (8 steps) / `Qwen21Sigmas.steps = 8`; never overridden |
 | 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
 | 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |

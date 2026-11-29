@@ -62,7 +62,7 @@
       },
       "➕ Add Lora": "",
       "model": [
-        "655:652",
+        "671",
         0
       ]
     },
@@ -71,6 +71,47 @@
       "title": "Power Lora Loader (rgthree)",
       "cnr_id": "rgthree-comfy",
       "ver": "1.0.2512112053"
+    }
+  },
+  "670": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "lora_1": {
+        "on": true,
+        "lora": "qwen21/qwen-image-2.1-restore.safetensors",
+        "strength": 1
+      },
+      "model": [
+        "655:652",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "Restore LoRA"
+    }
+  },
+  "671": {
+    "inputs": {
+      "switch": [
+        "668",
+        0
+      ],
+      "on_false": [
+        "655:652",
+        0
+      ],
+      "on_true": [
+        "670",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Model selector"
     }
   },
   "666": {

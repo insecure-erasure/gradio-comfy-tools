@@ -276,17 +276,15 @@ empty and the prompt fills it; see also deviation 14):
 - **Actions**: 🪄 refine · 🩹 Restore · 🧩 Extend · 🖌️ Edit. The Edit button
   requires a prompt; Restore is always active; Extend is disabled (button and
   ⛶ chip) while the Qwen family is selected.
-- **Restore prompt is composed by the workflow**, in both families: the graph
-  holds a `Restore prompt` sentence, joins it to your text with a blank line and
-  picks the result with a `Restore mode` boolean (the backend only flips it).
-  With no prompt typed, the injected text is the restore sentence alone. The
+- **Restore is composed by the workflow**, in both families: the graph holds a
+  `Restore prompt` sentence, joins it to your text with a blank line and picks
+  the result with a `Restore mode` boolean (the backend only flips it), and the
+  same boolean inserts the graph's `Restore LoRA` — a dedicated
+  `Power Lora Loader` whose only slot holds it, i.e. dynamic slots instead of a
+  strict `LoraLoaderModelOnly` — before your ⚙️ LoRAs. With no prompt typed, the
+  injected text is the restore sentence alone. The
   FLUX.2 prefix ends in a comma and its sentence is its own; Qwen's is a closed
   sentence.
-- **Restore LoRA** (per family): appended by the backend AFTER your ⚙️ LoRAs in
-  the `Power Lora Loader` (strength 1). Its basename is resolved against
-  `/models/loras`, so the value always matches what the server lists
-  (`flux2/…` on Linux, `flux2\…` on Windows) and keeps working if the LoRA
-  folders are reorganised.
 - **Crop**: a separate overlay button on the output pane (top-right, left
   of ⛶), not part of the action row. It opens on the image currently shown
   (active compare side or source) and uses a shared editor:

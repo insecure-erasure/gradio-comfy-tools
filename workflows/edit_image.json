@@ -11,6 +11,47 @@
       "title": "Random Preview Image"
     }
   },
+  "261": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "lora_1": {
+        "on": true,
+        "lora": "flux2/Flux2-Klein-Image-RestoreV1.safetensors",
+        "strength": 1
+      },
+      "model": [
+        "231",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "Restore LoRA"
+    }
+  },
+  "262": {
+    "inputs": {
+      "switch": [
+        "259",
+        0
+      ],
+      "on_false": [
+        "231",
+        0
+      ],
+      "on_true": [
+        "261",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Model selector"
+    }
+  },
   "257": {
     "inputs": {
       "value": "restore the image quality, remove any compression artifacts, remove any haze and soft edges, enrich the original with new intricate detail in all textures and surfaces creating a professional photorealistic photograph with natural lighting and skin texture,"
@@ -232,7 +273,7 @@
       },
       "➕ Add Lora": "",
       "model": [
-        "231",
+        "262",
         0
       ],
       "clip": [

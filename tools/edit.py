@@ -5,11 +5,8 @@ injects the image source (LoadImageByUrlOrPath), the edit/restoration prompt,
 the seed, steps, ColorMatch strength and LoRAs into the workflow, then
 submits via ComfyClient and returns the output image URL.
 
-Restore mode also loads the family's restoration LoRA, appended after the
-user's LoRAs in the ``Power Lora Loader`` slots. Its name is resolved against
-``GET /models/loras`` by basename (``_common.match_by_basename``), so the
-injected value is exactly the string ComfyUI lists — subfolder and OS
-separator included — and it keeps working if the file is reorganised.
+Restore mode appends the restoration LoRA (flux2/Flux2-Klein-Image-RestoreV1) and
+uses the restoration prompt prefix — mirroring edit_image/tool.py.
 
 Two families are supported:
 
@@ -48,24 +45,16 @@ QWEN21_WORKFLOW_FILE = "workflows/qwen_image_21_edit.json"
 COLOR_MATCH_TITLE = "Color Match"
 MIN_COLOR_MATCH, MAX_COLOR_MATCH = 0.0, 1.0
 
-# Restore mode's PROMPT is composed by the workflow: each graph holds its own
+# Restore mode is a WORKFLOW-side composition: each graph holds its own
 # "Restore prompt" constant, joins it to the "Prompt" primitive with a blank
 # line (StringConcatenate) and the "Restore mode" boolean selects between the
-# plain prompt (edit) and that pair (restore) via "Prompt selector". The
-# backend only fills the "Prompt" primitive and flips the boolean.
+# plain prompt (edit) and that pair (restore) via "Prompt selector". The Qwen
+# graphs also own their restore LoRA: "Restore LoRA" (LoraLoaderModelOnly on the
+# loaded checkpoint: flux2/Flux2-Klein-Image-RestoreV1 for FLUX.2,
+# qwen21/qwen-image-2.1-restore for Qwen) is picked by the same boolean through
+# "Model selector", before the user's Power Lora Loader slots.
+# The backend only fills the "Prompt" primitive and flips the boolean.
 RESTORE_MODE_TITLE = "Restore mode"
-
-# Restore mode's LoRA goes through the Power Lora Loader (its slots are dynamic
-# dicts, so a stale name cannot fail prompt VALIDATION). The basename is looked
-# up in the server's list at request time and the installed name is injected
-# verbatim — that is what makes it work on Linux (`flux2/...`) and Windows
-# (`flux2\...`) and after the LoRA folders are reorganised.
-RESTORE_LORA_BASENAMES = {
-    "flux2": "Flux2-Klein-Image-RestoreV1.safetensors",
-    "qwen21": "qwen-image-2.1-restore.safetensors",
-}
-
-RESTORE_LORA_STRENGTH = 1.0
 
 MODES = ("edit", "restore")
 # Families the Edit tab can run. ``flux2`` is the original graph; ``qwen21``
@@ -126,6 +115,8 @@ def resolve_qwen21_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Qwen Image 2.1 Model",
         "Chatrlabs Omni Model",
         "Custom Combo",
+        "Restore LoRA",
+        "Model selector",
         "RandomNoise",
         "Random Preview Image",
     ]
@@ -139,6 +130,8 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Prompt",
         "Restore prompt",
         RESTORE_MODE_TITLE,
+        "Restore LoRA",
+        "Model selector",
         "RandomNoise",
         "Flux2Scheduler",
         "Power Lora Loader (rgthree)",
@@ -155,37 +148,6 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
 
 
 
-def _with_restore_lora(loras: list[Any], restore_lora: str) -> list[Any]:
-    """Append the restore LoRA AFTER the user's LoRAs (restore mode only)."""
-    if not restore_lora:
-        raise EditError(
-            "restore mode needs the installed restore LoRA: resolve it with "
-            "resolve_restore_lora() before building the workflow"
-        )
-    return list(loras) + [{"name": restore_lora, "strength": RESTORE_LORA_STRENGTH}]
-
-
-def resolve_restore_lora(client: ComfyClient, family: str = DEFAULT_FAMILY) -> str:
-    """The family's restore LoRA, exactly as the ComfyUI server lists it.
-
-    ComfyUI returns subfolder paths with the OS separator (``flux2/...`` on
-    Linux, ``flux2\\...`` on Windows) and the loader rejects anything else, so
-    the basename is matched against ``GET /models/loras`` and the installed
-    name is injected verbatim.
-    """
-    basename = RESTORE_LORA_BASENAMES.get(family)
-    if basename is None:
-        raise EditError(f"Unknown family {family!r}; options: {list(FAMILIES)}")
-    installed = client.list_loras()
-    found = _common.match_by_basename(installed, basename)
-    if found is None:
-        raise EditError(
-            f"restore LoRA {basename!r} is not installed on the ComfyUI server "
-            f"(no match among its {len(installed)} LoRAs)"
-        )
-    return found
-
-
 def build_qwen21_workflow(
     workflow: dict[str, dict],
     *,
@@ -195,7 +157,6 @@ def build_qwen21_workflow(
     lora_config: str = "[]",
     base_model: str = "",
     restore: bool = False,
-    restore_lora: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into the Qwen Image 2.1 edit graph.
 
@@ -216,8 +177,6 @@ def build_qwen21_workflow(
         raise EditError("image must not be empty")
     seed_arg = _common.resolve_seed(seed, max_value=_common.UINT64_SEED_MAX)
     loras = _common.parse_lora_config(lora_config)
-    if restore:
-        loras = _with_restore_lora(loras, restore_lora)
     family_cfg = FAMILY_CONFIGS[QWEN21_FAMILY]
     base_name, base_entry = resolve_base_model(QWEN21_FAMILY, base_model)
 
@@ -269,8 +228,8 @@ def build_qwen21_workflow(
         # assume a requested step count was honoured.
         "steps": None,
         "color_match": None,
-        # The resolved restore LoRA appended to the user's slots (None in edit).
-        "restore_lora": restore_lora if restore else None,
+        # Restore mode applies the graph's "Restore LoRA" (not injected here).
+        "restore_lora": restore,
         "workflow": "qwen_image_21_edit.json",
     }
     return wf, meta
@@ -288,7 +247,6 @@ def build_workflow(
     seed: int = -1,
     lora_config: str = "[]",
     color_match: float | None = None,
-    restore_lora: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into a copy of the workflow. Returns (workflow, meta).
 
@@ -312,7 +270,6 @@ def build_workflow(
             lora_config=lora_config,
             base_model=base_model,
             restore=mode == "restore",
-            restore_lora=restore_lora,
         )
     if steps and not (MIN_STEPS <= steps <= MAX_STEPS):
         raise EditError(f"steps must be in [{MIN_STEPS}, {MAX_STEPS}], got {steps}")
@@ -320,11 +277,9 @@ def build_workflow(
     loras = _common.parse_lora_config(lora_config)
     color_match = _color_match_strength(color_match)
     restore = mode == "restore"
-    if restore:
-        loras = _with_restore_lora(loras, restore_lora)
 
     # Restore mode: both the restoration LoRA and the prompt live in the graph
-    # ("Prompt selector", driven by RESTORE_MODE_TITLE); the
+    # ("Restore LoRA" / "Prompt selector", driven by RESTORE_MODE_TITLE); the
     # backend only flips the boolean below.
     value = prompt.strip()
 
@@ -339,8 +294,7 @@ def build_workflow(
     nodes["Load Diffusion Model"]["inputs"]["unet_name"] = base_entry["file"]
 
     # Prompt: the user's text only; "Restore mode" lets the graph add its own
-    # restore sentence + blank line (the restore LoRA goes in the Power Lora
-    # Loader slots, appended above).
+    # restore sentence + blank line and its restore LoRA.
     nodes["Prompt"]["inputs"]["value"] = value
     nodes[RESTORE_MODE_TITLE]["inputs"]["value"] = restore
 
@@ -366,7 +320,7 @@ def build_workflow(
         "steps": steps,
         "seed": seed_arg,
         "image": image,
-        "restore_lora": restore_lora if restore else None,
+        "restore_lora": restore,
         "color_match": color_match,
     }
     return wf, meta
@@ -387,30 +341,20 @@ def edit_image(
     timeout: float = 120.0,
 ) -> str:
     """Run the Edit workflow (FLUX.2 or Qwen Image 2.1) and return its URL."""
-    mode = (mode or "edit").strip().lower()
-    if mode not in MODES:
-        raise EditError(f"Invalid mode {mode!r}; must be 'edit' or 'restore'")
+    workflow = load_workflow(family)
+    wf, meta = build_workflow(
+        workflow,
+        image=image,
+        mode=mode,
+        family=family,
+        base_model=base_model,
+        prompt=prompt,
+        steps=steps,
+        seed=seed,
+        lora_config=lora_config,
+        color_match=color_match,
+    )
     with ComfyClient(settings=settings) as client:
-        # Restore mode loads the family's restore LoRA in the Power Lora
-        # Loader; its installed name can only be known from the server list
-        # (subfolder + OS separator), so it is resolved here, once per request.
-        restore_lora = (
-            resolve_restore_lora(client, family) if mode == "restore" else ""
-        )
-        workflow = load_workflow(family)
-        wf, meta = build_workflow(
-            workflow,
-            image=image,
-            mode=mode,
-            family=family,
-            base_model=base_model,
-            prompt=prompt,
-            steps=steps,
-            seed=seed,
-            lora_config=lora_config,
-            color_match=color_match,
-            restore_lora=restore_lora,
-        )
         # preview_method: auto — the SamplerCustomAdvanced decodes its
         # intermediate latent each step and streams JPEG previews over the WS,
         # which server.py's job listener captures for the live preview in the
