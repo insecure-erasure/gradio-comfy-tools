@@ -381,12 +381,13 @@ Two families run through `POST /api/edit`:
 | Model dropdown | `family` (flux2 / qwen21) | workflow selection + family model stack |
 | Modal: **Model** | `base_model` (exact checkpoint file of the family; `""` = default) | `Load Diffusion Model` (FLUX.2) / the Qwen branch UNET + `Custom Combo` |
 | 📁 Upload / 🔗 previous / URL field | `image` (filename or URL) | `Load Image (URL/Path)` |
-| 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: appends `Flux2-Klein-Image-RestoreV1.safetensors` to `Power Lora Loader (rgthree)` + restoration prompt prefix |
+| 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: the backend appends `Flux2-Klein-Image-RestoreV1.safetensors` to `Power Lora Loader (rgthree)` and sets `Restore mode`; the PROMPT is composed by the graph (see below) |
 | 👣 Steps | `steps` (1–15, default 6) | `Flux2Scheduler` |
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | 🎨 Color match | `color_match` (0–1; Edit default 0.25, Restore forces 0; 0 = off; step 0.01) | `Color Match` → `strength` |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` |
-| Prompt (bottom bar; optional in restore) | `prompt` | `Prompt` |
+| Prompt (bottom bar; optional in restore) | `prompt` | `Prompt` (primitive, injected verbatim, stripped) → `Prompt selector` → `CLIP Text Encode (Positive Prompt)`. No header, no scaffolding (same approach as the Qwen family) |
+| 🩹 Restore composition (in the graph) | `mode` → `Restore mode` | `Restore prompt` constant + `StringConcatenate` (delimiter = a real blank line) + `Prompt selector`: edit passes `Prompt` through, restore yields `Restore prompt` + `"\n\n"` + prompt |
 
 **UI behaviour**: pressing 🩹 Restore sends `color_match = 0` (Restore does
 not use ColorMatch for now); changing an Extend padding with at least one
@@ -395,7 +396,7 @@ while held (0.01 → 0.05 → 0.1).
 
 Sampling uses the **FLUX.2 guidance stack** (replacing the generic `KSampler`): `SamplerCustomAdvanced` + `Flux2Scheduler` (steps) + `CFGGuider` (cfg 1) + `KSamplerSelect` (euler) + `RandomNoise` (seed). The negative conditioning is the `ConditioningZeroOut` of the positive `ReferenceLatent` (no separate negative ReferenceLatent). The result goes **`VAE Decode` → `Color Match` → `Random Preview Image`**: `Color Match` uses the **original source** as `image_ref` and the decoded result as `image_target` (`method: mkl`, `strength` = `color_match`, `multithread: true`). The node ships at `strength 0.0` (a no-op) so API clients that omit `color_match` keep the previous visual behaviour; the UI sends 0.25 by default for Edit and 0 for Restore; for Extend it starts at the Edit default (0.25) but is forced to 0.5 whenever a padding changes. `strength 0` returns the decoded image unchanged. **Tuning note (Restore, API only)**: the UI disables it for Restore; if an API client enables it, a high strength also preserves the source's colour cast — which may be the degradation being repaired — so validate with faded/low-quality inputs. The previous `Upscale Image (using Model)` / `Load Upscale Model` (1xSkinContrast) stage was removed, so the result is no longer upscaled/skin-contrasted.
 
-Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Decode`, `ReferenceLatent`, `Empty Flux 2 Latent`, `ImageScaleToTotalPixels`, `GetImage_(Width&Height) _O` (feeds `Flux2Scheduler`), `ConditioningZeroOut`, `Concatenate`, `ColorMatch`; output: `Random Preview Image`.
+Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Decode`, `ReferenceLatent` (this is what anchors identity/composition — the conditioning is `ReferenceLatent` + the VAE-encoded source, and the sampler starts from an empty latent at the source size), `Empty Flux 2 Latent`, `ImageScaleToTotalPixels`, `GetImage_(Width&Height) _O` (feeds `Flux2Scheduler`), `ConditioningZeroOut`, `ColorMatch`; output: `Random Preview Image`.
 
 **✅ Seed supported**: the reference `edit_image/tool.py` exposes `seed` since v1.6 (UserValve, -1 = random, ≥0 = fixed, injected into `RandomNoise.noise_seed`).
 
@@ -408,7 +409,7 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 | 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
 | Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Sigmas selector` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` (before the cache, so it applies to the single sampler) |
-| 🩹 Restore | `mode="restore"` | the family's restore sentence is PREPENDED to the injected prompt, followed by a BLANK LINE (`_QWEN21_RESTORE_PROMPT_PREFIX` + `"\n\n"` + prompt): "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors." — with no user text it is the sentence alone. FLUX.2 joins with a single space instead. The FLUX restoration LoRA is **not** injected |
+| 🩹 Restore | `mode="restore"` | **composed in the graph**: `Restore prompt` constant + `StringConcatenate` (delimiter = real blank line) + `Restore mode` (boolean) + `Prompt selector` choose between the plain prompt and `Restore prompt` + `"\n\n"` + prompt. The same boolean drives `Model selector`, which inserts `Restore LoRA` (`qwen21/qwen-image-2.1-restore.safetensors`, strength 1) before the user's `Power Lora Loader` slots. The backend only writes `Prompt` and flips `Restore mode` — it injects no text and no LoRA |
 | 👣 Steps | **ignored** (stepper locked in the UI) | the schedules are the technique: `ManualSigmas` (8 steps) / `Qwen21Sigmas.steps = 8`; never overridden |
 | 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
 | 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |

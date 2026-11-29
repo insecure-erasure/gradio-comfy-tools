@@ -62,7 +62,7 @@
       },
       "➕ Add Lora": "",
       "model": [
-        "655:652",
+        "671",
         0
       ]
     },
@@ -73,10 +73,99 @@
       "ver": "1.0.2512112053"
     }
   },
+  "670": {
+    "inputs": {
+      "lora_name": "qwen21/qwen-image-2.1-restore.safetensors",
+      "strength_model": 1,
+      "model": [
+        "655:652",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "Restore LoRA"
+    }
+  },
+  "671": {
+    "inputs": {
+      "switch": [
+        "668",
+        0
+      ],
+      "on_false": [
+        "655:652",
+        0
+      ],
+      "on_true": [
+        "670",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Model selector"
+    }
+  },
+  "666": {
+    "inputs": {
+      "value": "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors."
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Restore prompt"
+    }
+  },
+  "667": {
+    "inputs": {
+      "string_a": [
+        "666",
+        0
+      ],
+      "string_b": [
+        "664",
+        0
+      ],
+      "delimiter": "\n\n"
+    },
+    "class_type": "StringConcatenate",
+    "_meta": {
+      "title": "Prompt (restore)"
+    }
+  },
+  "668": {
+    "inputs": {
+      "value": false
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "Restore mode"
+    }
+  },
+  "669": {
+    "inputs": {
+      "switch": [
+        "668",
+        0
+      ],
+      "on_false": [
+        "664",
+        0
+      ],
+      "on_true": [
+        "667",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Prompt selector"
+    }
+  },
   "496": {
     "inputs": {
       "prompt": [
-        "664",
+        "669",
         0
       ],
       "negative_prompt": "",

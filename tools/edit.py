@@ -46,21 +46,15 @@ COLOR_MATCH_TITLE = "Color Match"
 MIN_COLOR_MATCH, MAX_COLOR_MATCH = 0.0, 1.0
 
 _RESTORE_LORA_NAME = "Flux2-Klein-Image-RestoreV1.safetensors"
-# FLUX.2 restore prompt: PREPENDED to the user's text (ends with a comma so
-# the two read as one sentence).
-_RESTORE_PROMPT_PREFIX = (
-    "restore the image quality, remove any compression artifacts, remove any "
-    "haze and soft edges, enrich the original with new intricate detail in "
-    "all textures and surfaces creating a professional photorealistic "
-    "photograph with natural lighting and skin texture,"
-)
-# Qwen Image 2.1 restore prompt: same behaviour (prepended), wording for this
-# family. Its own sentence, so it ends with a period.
-_QWEN21_RESTORE_PROMPT_PREFIX = (
-    "Restore the photo: remove blur, noise and compression artifacts and "
-    "recover sharp, natural detail, keeping the same composition, people and "
-    "colors."
-)
+# Restore mode is a WORKFLOW-side composition: each graph holds its own
+# "Restore prompt" constant, joins it to the "Prompt" primitive with a blank
+# line (StringConcatenate) and the "Restore mode" boolean selects between the
+# plain prompt (edit) and that pair (restore) via "Prompt selector". The Qwen
+# graph also owns the restore LoRA: "Restore LoRA" (LoraLoaderModelOnly on the
+# selected checkpoint) is picked by the same boolean through "Model selector",
+# before the user's Power Lora Loader slots.
+# The backend only fills the "Prompt" primitive and flips the boolean.
+RESTORE_MODE_TITLE = "Restore mode"
 
 MODES = ("edit", "restore")
 # Families the Edit tab can run. ``flux2`` is the original graph; ``qwen21``
@@ -114,11 +108,15 @@ def resolve_qwen21_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Load CLIP",
         "Load VAE",
         "Prompt",
+        "Restore prompt",
+        RESTORE_MODE_TITLE,
         "Text Encode Qwen Image 2.1",
         "Power Lora Loader (rgthree)",
         "Qwen Image 2.1 Model",
         "Chatrlabs Omni Model",
         "Custom Combo",
+        "Restore LoRA",
+        "Model selector",
         "RandomNoise",
         "Random Preview Image",
     ]
@@ -130,6 +128,8 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Load Image (URL/Path)",
         "Load Diffusion Model",
         "Prompt",
+        "Restore prompt",
+        RESTORE_MODE_TITLE,
         "RandomNoise",
         "Flux2Scheduler",
         "Power Lora Loader (rgthree)",
@@ -143,19 +143,7 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
     return resolved
 
 
-def _restore_prompt(
-    prompt: str, prefix: str = _RESTORE_PROMPT_PREFIX, sep: str = " "
-) -> str:
-    """Restore mode's prompt: the family's restoration prefix + the user text.
 
-    The prefix goes FIRST, followed by the user's prompt when there is one:
-    FLUX.2 joins them with a space (its prefix ends in a comma), Qwen Image 2.1
-    with a blank line (``"\n\n"``) because its sentence is self-contained.
-    """
-    stripped = prompt.strip()
-    if not stripped:
-        return prefix
-    return prefix + sep + stripped
 
 
 def build_qwen21_workflow(
@@ -200,17 +188,14 @@ def build_qwen21_workflow(
     nodes["Load CLIP"]["inputs"]["type"] = family_cfg["clip_type"]
     nodes["Load VAE"]["inputs"]["vae_name"] = family_cfg["vae"]
 
-    # Prompt: written verbatim into the ``Prompt`` primitive, which the encoder
-    # reads directly (no header, no scaffolding, nothing appended here).
-    # Restore prepends the Qwen restore sentence followed by a blank line; the
-    # FLUX restoration LoRA is never injected into a Qwen model. (The encoder's
-    # own ``negative_prompt`` widget is zeroed by the graph, so a negative
-    # prompt has no effect in this flow.)
-    nodes["Prompt"]["inputs"]["value"] = (
-        _restore_prompt(prompt, _QWEN21_RESTORE_PROMPT_PREFIX, sep="\n\n")
-        if restore
-        else prompt
-    )
+    # Prompt: the user's text verbatim. Restore is composed IN THE GRAPH
+    # ("Restore prompt" constant + blank line + prompt, selected by the
+    # "Restore mode" boolean), so nothing is appended here. The FLUX
+    # restoration LoRA is never injected into a Qwen model. (The encoder's own
+    # ``negative_prompt`` widget is zeroed by the graph, so a negative prompt
+    # has no effect in this flow.)
+    nodes["Prompt"]["inputs"]["value"] = prompt.strip()
+    nodes[RESTORE_MODE_TITLE]["inputs"]["value"] = restore
 
     # Checkpoint: only the selected branch's UNETLoader is written, so the
     # model override never leaks into the other checkpoint.
@@ -289,13 +274,12 @@ def build_workflow(
     loras = _common.parse_lora_config(lora_config)
     color_match = _color_match_strength(color_match)
     restore = mode == "restore"
-    stripped = prompt.strip()
 
-    # Restore mode: append the restoration LoRA after the user's LoRAs, and
-    # use the restoration prompt prefix (+ user prompt when provided).
+    # Restore mode: the restoration LoRA is appended after the user's LoRAs.
+    # The PROMPT is composed by the workflow (see RESTORE_MODE_TITLE).
     if restore:
         loras = list(loras) + [{"name": _RESTORE_LORA_NAME, "strength": 1.0}]
-    value = _restore_prompt(prompt) if restore else prompt
+    value = prompt.strip()
 
     base_name, base_entry = resolve_base_model(family, base_model)
 
@@ -307,8 +291,10 @@ def build_workflow(
     # Checkpoint of the family (the model dropdown in ⚙️)
     nodes["Load Diffusion Model"]["inputs"]["unet_name"] = base_entry["file"]
 
-    # Prompt
+    # Prompt: the user's text only; "Restore mode" lets the graph add its own
+    # restore sentence + blank line.
     nodes["Prompt"]["inputs"]["value"] = value
+    nodes[RESTORE_MODE_TITLE]["inputs"]["value"] = restore
 
     # Seed + steps (FLUX.2 guidance stack: RandomNoise + Flux2Scheduler)
     nodes["RandomNoise"]["inputs"]["noise_seed"] = seed_arg

@@ -11,10 +11,65 @@
       "title": "Random Preview Image"
     }
   },
+  "257": {
+    "inputs": {
+      "value": "restore the image quality, remove any compression artifacts, remove any haze and soft edges, enrich the original with new intricate detail in all textures and surfaces creating a professional photorealistic photograph with natural lighting and skin texture,"
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Restore prompt"
+    }
+  },
+  "258": {
+    "inputs": {
+      "string_a": [
+        "257",
+        0
+      ],
+      "string_b": [
+        "249",
+        0
+      ],
+      "delimiter": "\n\n"
+    },
+    "class_type": "StringConcatenate",
+    "_meta": {
+      "title": "Prompt (restore)"
+    }
+  },
+  "259": {
+    "inputs": {
+      "value": false
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "Restore mode"
+    }
+  },
+  "260": {
+    "inputs": {
+      "switch": [
+        "259",
+        0
+      ],
+      "on_false": [
+        "249",
+        0
+      ],
+      "on_true": [
+        "258",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Prompt selector"
+    }
+  },
   "221": {
     "inputs": {
       "text": [
-        "248",
+        "260",
         0
       ],
       "clip": [
@@ -211,34 +266,6 @@
     "class_type": "CLIPLoader",
     "_meta": {
       "title": "Load CLIP"
-    }
-  },
-  "247": {
-    "inputs": {
-      "string_a": "## Edition description",
-      "string_b": [
-        "249",
-        0
-      ],
-      "delimiter": "\\n"
-    },
-    "class_type": "StringConcatenate",
-    "_meta": {
-      "title": "Concatenate"
-    }
-  },
-  "248": {
-    "inputs": {
-      "string_a": [
-        "247",
-        0
-      ],
-      "string_b": "\n## Features preservation\n* Keep the subject's facial expression unchanged.\n* Keep lighting, shadows and color grading.\n* Keep background unchanged and consistent with the original scene.\n\nHigh fidelity, photorealistic, seamless edit, no artifacts, no distortion.",
-      "delimiter": "\\n"
-    },
-    "class_type": "StringConcatenate",
-    "_meta": {
-      "title": "Concatenate"
     }
   },
   "249": {

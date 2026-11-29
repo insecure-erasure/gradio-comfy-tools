@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from tools.edit import (
     _RESTORE_LORA_NAME,
-    _RESTORE_PROMPT_PREFIX,
+    RESTORE_MODE_TITLE,
     build_workflow,
     load_workflow,
     resolve_workflow,
@@ -70,11 +72,19 @@ def test_build_workflow_steps_default(wf):
     assert meta["steps"] == 0
 
 
+def _restore_text(built: dict, concat_id: str, prefix_id: str) -> str:
+    """What the graph composes for restore mode (prefix + delim + prompt)."""
+    return built[prefix_id]["inputs"]["value"] + built[concat_id]["inputs"]["delimiter"]
+
+
 def test_build_workflow_restore(wf):
     built, meta = build_workflow(wf, image="ComfyUI_prev_00001_.png", mode="restore")
     nodes = resolve_workflow(built)
     # restoration prompt prefix
-    assert nodes["Prompt"]["inputs"]["value"] == _RESTORE_PROMPT_PREFIX
+    # The backend only flips the boolean; the graph holds the restore text.
+    assert nodes["Prompt"]["inputs"]["value"] == ""
+    assert nodes[RESTORE_MODE_TITLE]["inputs"]["value"] is True
+    assert nodes["Restore prompt"]["inputs"]["value"].startswith("restore the image quality")
     # restore LoRA appended last
     loader = nodes["Power Lora Loader (rgthree)"]["inputs"]
     assert loader["lora_1"]["on"] is True
@@ -85,7 +95,10 @@ def test_build_workflow_restore(wf):
 def test_build_workflow_restore_with_prompt(wf):
     built, _ = build_workflow(wf, image="ComfyUI_prev_00001_.png", mode="restore", prompt="keep the colors")
     nodes = resolve_workflow(built)
-    assert nodes["Prompt"]["inputs"]["value"] == _RESTORE_PROMPT_PREFIX + " keep the colors"
+    # The user's text goes into Prompt; the graph joins its own restore text.
+    assert nodes["Prompt"]["inputs"]["value"] == "keep the colors"
+    assert nodes[RESTORE_MODE_TITLE]["inputs"]["value"] is True
+    assert nodes["Restore prompt"]["inputs"]["value"].startswith("restore the image quality")
 
 
 def test_build_workflow_restore_loras_before_restore_lora(wf):
@@ -215,7 +228,7 @@ def test_qwen21_build_defaults(qwf):
     # Prompt + seed. The text goes verbatim into the ``Prompt`` primitive,
     # which the encoder reads directly: no header, nothing appended.
     assert nodes["Prompt"]["inputs"]["value"] == "paint it in watercolor"
-    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == ["664", 0]
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == ["669", 0]
     assert "665" not in built  # the "## Edition description" node is gone
     assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 11
     # Default checkpoint = Qwen Image 2.1 (combo 0), other branch untouched
@@ -283,20 +296,36 @@ def test_qwen21_loras(qwf):
     assert built["663"]["inputs"]["conditioning"] == ["496", 1]
 
 
-def test_qwen21_restore_prepends_its_own_prompt(qwf):
-    """Restore prepends the Qwen sentence (not FLUX's), and no FLUX LoRA."""
-    from tools.edit import _QWEN21_RESTORE_PROMPT_PREFIX, resolve_qwen21_workflow
+def test_qwen21_restore_composes_in_the_graph(qwf):
+    """The Qwen graph holds its own restore sentence; the backend only flips
+    the boolean and fills the prompt (and no FLUX LoRA is injected)."""
+    from tools.edit import resolve_qwen21_workflow
 
     built, meta = build_workflow(
         qwf, family="qwen21", image="a.png", mode="restore", prompt="extra detail",
     )
     nodes = resolve_qwen21_workflow(built)
-    value = nodes["Prompt"]["inputs"]["value"]
-    assert value.startswith("Restore the photo: remove blur, noise and compression")
-    # The restore sentence is followed by a BLANK LINE, then the user text.
-    assert value == _QWEN21_RESTORE_PROMPT_PREFIX + "\n\n" + "extra detail"
+    assert nodes["Prompt"]["inputs"]["value"] == "extra detail"
+    assert nodes[RESTORE_MODE_TITLE]["inputs"]["value"] is True
+    # The graph's own sentence + a REAL blank line as the delimiter.
+    sentence = nodes["Restore prompt"]["inputs"]["value"]
+    assert sentence.startswith("Restore the photo: remove blur, noise and compression")
+    assert built["667"]["inputs"]["delimiter"] == "\n\n"
     # The FLUX wording never leaks into the Qwen family.
-    assert _RESTORE_PROMPT_PREFIX not in value
+    assert "restore the image quality" not in sentence
+    # The graph also owns the restore LoRA, picked by the same boolean.
+    assert nodes["Restore LoRA"]["inputs"]["lora_name"] == (
+        "qwen21/qwen-image-2.1-restore.safetensors"
+    )
+    assert nodes["Restore LoRA"]["inputs"]["strength_model"] == 1
+    assert nodes["Restore LoRA"]["inputs"]["model"] == ["655:652", 0]
+    assert nodes["Model selector"]["inputs"]["switch"] == ["668", 0]
+    assert nodes["Model selector"]["inputs"]["on_false"] == ["655:652", 0]
+    assert nodes["Model selector"]["inputs"]["on_true"] == ["670", 0]
+    # ...and the user's LoRA slots stack on top of that selector.
+    assert built["492"]["inputs"]["model"] == ["671", 0]
+    # The backend injects NO LoRA of its own for restore.
+    assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
     assert meta["mode"] == "restore"
     assert meta["restore_lora"] is False
     assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
@@ -310,19 +339,49 @@ def test_flux2_honours_the_selected_checkpoint(wf):
     )
 
 
-def test_restore_prompt_prefixes_are_per_family(qwf):
-    from tools.edit import _QWEN21_RESTORE_PROMPT_PREFIX, resolve_qwen21_workflow
+def test_restore_composition_is_per_family_and_lives_in_the_workflows(qwf, wf):
+    """Each graph owns its restore text + the blank-line join; nothing is
+    composed in Python."""
+    from tools.edit import resolve_qwen21_workflow
 
-    # Without user text the sentence alone is the prompt (no trailing blank
-    # lines).
-    built, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="restore", prompt="  ")
-    assert resolve_qwen21_workflow(built)["Prompt"]["inputs"]["value"] == (
-        _QWEN21_RESTORE_PROMPT_PREFIX
-    )
-    # FLUX.2 keeps joining prefix + prompt with a single space.
-    bwf = load_workflow()
-    built, _ = build_workflow(bwf, image="a.png", mode="restore", prompt="extra")
-    assert built["249"]["inputs"]["value"] == _RESTORE_PROMPT_PREFIX + " extra"
+    built_q, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="restore", prompt="  ")
+    built_f, _ = build_workflow(wf, image="a.png", mode="restore", prompt="  ")
+
+    # Both graphs: constant → concat(delim "\n\n") → selector → encoder
+    assert resolve_qwen21_workflow(built_q)["Prompt"]["inputs"]["value"] == ""
+    assert built_q["666"]["class_type"] == "PrimitiveStringMultiline"
+    assert built_q["667"]["class_type"] == "StringConcatenate"
+    assert built_q["667"]["inputs"]["delimiter"] == "\n\n"
+    assert built_q["669"]["class_type"] == "ComfySwitchNode"
+    assert resolve_workflow(built_f)["Prompt"]["inputs"]["value"] == ""
+    assert built_f["257"]["class_type"] == "PrimitiveStringMultiline"
+    assert built_f["258"]["inputs"]["delimiter"] == "\n\n"
+    assert built_f["260"]["class_type"] == "ComfySwitchNode"
+    # Edit mode: the selector passes the prompt through untouched.
+    for built, switch_id, prompt_id in ((built_q, "669", "664"), (built_f, "260", "249")):
+        assert built[switch_id]["inputs"]["on_false"] == [prompt_id, 0]
+        assert built[switch_id]["inputs"]["on_true"] != [prompt_id, 0]
     # Edit mode never prepends anything.
     built, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="edit", prompt="hi")
     assert resolve_qwen21_workflow(built)["Prompt"]["inputs"]["value"] == "hi"
+
+
+def test_flux2_prompt_has_no_scaffolding(wf):
+    """Same approach as Qwen: the encoder reads the prompt verbatim.
+
+    The old "## Edition description" + "## Features preservation" Concatenate
+    nodes were removed, so identity/composition rely on ReferenceLatent, not on
+    fixed text.
+    """
+    built, _ = build_workflow(wf, image="a.png", mode="edit", prompt="make him smile", seed=4)
+    assert built["249"]["inputs"]["value"] == "make him smile"
+    # No "## Edition description" / "## Features preservation": the encoder
+    # reads the selector, which passes the prompt through in edit mode.
+    assert built["221"]["inputs"]["text"] == ["260", 0]
+    assert "## Edition description" not in json.dumps(built)
+    assert "## Features preservation" not in json.dumps(built)
+    # Restore: same prompt injection, the graph adds its own sentence.
+    built, _ = build_workflow(wf, image="a.png", mode="restore", prompt="make him smile")
+    assert built["249"]["inputs"]["value"] == "make him smile"
+    assert built["259"]["inputs"]["value"] is True
+    assert built["221"]["inputs"]["text"] == ["260", 0]
