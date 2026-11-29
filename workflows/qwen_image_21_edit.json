@@ -75,7 +75,10 @@
   },
   "496": {
     "inputs": {
-      "prompt": "",
+      "prompt": [
+        "665",
+        0
+      ],
       "negative_prompt": "",
       "resolution": 0,
       "clip": [
@@ -126,8 +129,8 @@
         0
       ],
       "negative": [
-        "496",
-        1
+        "663",
+        0
       ]
     },
     "class_type": "CFGGuider",
@@ -263,6 +266,47 @@
       "title": "Load Image (URL/Path)",
       "aux_id": "insecure-erasure/ComfyUI-LoadImageURL",
       "ver": "a32eb05cd1e650fcd3bea40578b2cec5d07684ab"
+    }
+  },
+  "663": {
+    "inputs": {
+      "conditioning": [
+        "496",
+        1
+      ]
+    },
+    "class_type": "ConditioningZeroOut",
+    "_meta": {
+      "title": "Conditioning Zero Out",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "664": {
+    "inputs": {
+      "value": ""
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "665": {
+    "inputs": {
+      "string_a": "## Edition description",
+      "string_b": [
+        "664",
+        0
+      ],
+      "delimiter": "\\n"
+    },
+    "class_type": "StringConcatenate",
+    "_meta": {
+      "title": "Concatenate",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
     }
   },
   "655:649": {

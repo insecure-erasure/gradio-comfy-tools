@@ -181,6 +181,7 @@ def test_qwen21_resolve_titles(qwf):
         "Load Image (URL/Path)",
         "Load CLIP",
         "Load VAE",
+        "Prompt",
         "Text Encode Qwen Image 2.1",
         "Power Lora Loader (rgthree)",
         "Qwen Image 2.1 Model",
@@ -211,8 +212,12 @@ def test_qwen21_build_defaults(qwf):
     )
     assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_8b_nvfp4.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "qwen_image"
-    # Prompt + seed
-    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == "paint it in watercolor"
+    # Prompt + seed. The graph owns the scaffolding: the text goes into the
+    # ``Prompt`` primitive (→ ``Concatenate`` "## Edition description" →
+    # encoder) and NOTHING is appended to it.
+    assert nodes["Prompt"]["inputs"]["value"] == "paint it in watercolor"
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == ["665", 0]
+    assert built["665"]["inputs"]["string_a"] == "## Edition description"
     assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 11
     # Default checkpoint = Qwen Image 2.1 (combo 0), other branch untouched
     assert meta["base_model"] == "Qwen Image 2.1"
@@ -264,18 +269,19 @@ def test_qwen21_rejects_foreign_checkpoints(qwf):
         build_workflow(qwf, family="krea2", image="a.png")
 
 
-def test_qwen21_loras_and_negative_prompt(qwf):
+def test_qwen21_loras(qwf):
     built, _ = build_workflow(
-        qwf, family="qwen21", image="a.png", prompt="hi",
-        negative_prompt="blurry", seed=3,
+        qwf, family="qwen21", image="a.png", prompt="hi", seed=3,
         lora_config='[{"name": "qwen21/style.safetensors", "strength": 0.4}]',
     )
     from tools.edit import resolve_qwen21_workflow
 
     nodes = resolve_qwen21_workflow(built)
-    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["negative_prompt"] == "blurry"
     slot = nodes["Power Lora Loader (rgthree)"]["inputs"]["lora_1"]
     assert slot == {"on": True, "lora": "qwen21/style.safetensors", "strength": 0.4}
+    # The graph zeroes the encoder's negative branch: no negative is injected.
+    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["negative_prompt"] == ""
+    assert built["663"]["inputs"]["conditioning"] == ["496", 1]
 
 
 def test_qwen21_restore_keeps_the_prefix_but_not_the_flux_lora(qwf):
@@ -286,7 +292,7 @@ def test_qwen21_restore_keeps_the_prefix_but_not_the_flux_lora(qwf):
     from tools.edit import resolve_qwen21_workflow
 
     nodes = resolve_qwen21_workflow(built)
-    assert nodes["Text Encode Qwen Image 2.1"]["inputs"]["prompt"] == (
+    assert nodes["Prompt"]["inputs"]["value"] == (
         _RESTORE_PROMPT_PREFIX + " extra detail"
     )
     assert meta["mode"] == "restore"

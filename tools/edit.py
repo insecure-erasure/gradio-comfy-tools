@@ -104,6 +104,7 @@ def resolve_qwen21_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Load Image (URL/Path)",
         "Load CLIP",
         "Load VAE",
+        "Prompt",
         "Text Encode Qwen Image 2.1",
         "Power Lora Loader (rgthree)",
         "Qwen Image 2.1 Model",
@@ -146,7 +147,6 @@ def build_qwen21_workflow(
     *,
     image: str,
     prompt: str = "",
-    negative_prompt: str = "",
     seed: int = -1,
     lora_config: str = "[]",
     base_model: str = "",
@@ -184,12 +184,15 @@ def build_qwen21_workflow(
     nodes["Load CLIP"]["inputs"]["type"] = family_cfg["clip_type"]
     nodes["Load VAE"]["inputs"]["vae_name"] = family_cfg["vae"]
 
-    # Prompt (restore keeps working: the prefix is plain text; the FLUX
-    # restoration LoRA is NOT injected into a Qwen model).
-    encode = nodes["Text Encode Qwen Image 2.1"]["inputs"]
-    encode["prompt"] = _restore_prompt(prompt) if restore else prompt
-    if negative_prompt.strip():
-        encode["negative_prompt"] = negative_prompt
+    # Prompt: the graph owns the scaffolding (``Prompt`` → ``Concatenate``
+    # "## Edition description" → encoder), so the text is written into the
+    # primitive and NOTHING is appended to it here. Restore still prepends its
+    # prompt prefix; the FLUX restoration LoRA is never injected into a Qwen
+    # model. (The encoder's own ``negative_prompt`` widget is zeroed by the
+    # graph, so a negative prompt has no effect in this flow.)
+    nodes["Prompt"]["inputs"]["value"] = (
+        _restore_prompt(prompt) if restore else prompt
+    )
 
     # Checkpoint: only the selected branch's UNETLoader is written, so the
     # model override never leaks into the other checkpoint.
@@ -216,7 +219,6 @@ def build_qwen21_workflow(
         "mode": "restore" if restore else "edit",
         "seed": seed_arg,
         "image": image,
-        "negative_prompt": negative_prompt,
         # Fixed by the graph's sigma schedule: reported so callers/logs do not
         # assume a requested step count was honoured.
         "steps": None,
@@ -235,7 +237,6 @@ def build_workflow(
     family: str = DEFAULT_FAMILY,
     base_model: str = "",
     prompt: str = "",
-    negative_prompt: str = "",
     steps: int = 0,
     seed: int = -1,
     lora_config: str = "[]",
@@ -259,7 +260,6 @@ def build_workflow(
             workflow,
             image=image,
             prompt=prompt,
-            negative_prompt=negative_prompt,
             seed=seed,
             lora_config=lora_config,
             base_model=base_model,
@@ -333,7 +333,6 @@ def edit_image(
     family: str = DEFAULT_FAMILY,
     base_model: str = "",
     prompt: str = "",
-    negative_prompt: str = "",
     steps: int = 0,
     seed: int = -1,
     lora_config: str = "[]",
@@ -349,7 +348,6 @@ def edit_image(
         family=family,
         base_model=base_model,
         prompt=prompt,
-        negative_prompt=negative_prompt,
         steps=steps,
         seed=seed,
         lora_config=lora_config,

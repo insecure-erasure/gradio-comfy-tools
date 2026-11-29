@@ -954,7 +954,6 @@ def api_edit(body: dict) -> dict:
                 family=str(body.get("family", "flux2")),
                 base_model=str(body.get("base_model", "")),
                 prompt=str(body.get("prompt", "")),
-                negative_prompt=str(body.get("negative_prompt", "")),
                 steps=int(body.get("steps", 0)),
                 seed=seed,
                 lora_config=str(body.get("lora_config", "[]")),
