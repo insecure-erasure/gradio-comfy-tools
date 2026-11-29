@@ -415,7 +415,7 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
-| 📁 Upload / 🔗 previous / URL field | `image` | `Load Image (URL/Path)` → `ImageScaleToTotalPixels` (`megapixels: 2`, `resolution_steps: 16`) → `TextEncodeQwenImage21.images.image_1` |
+| 📁 Upload / 🔗 previous / URL field | `image` | `Load Image (URL/Path)` → `ImageScaleToTotalPixels` (`megapixels: 1`, `resolution_steps: 16`) → `TextEncodeQwenImage21.images.image_1` |
 | Prompt | `prompt` | `Prompt` (primitive, injected verbatim) → `Text Encode Qwen Image 2.1.prompt`. No header, no scaffolding and nothing appended (no identity/preservation text). The encoder's `negative_prompt` is zeroed by `Conditioning Zero Out`, so no negative is injected |
 | 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
 | Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni (model)` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Qwen 2.1 / Chatrlabs Omni (sigmas)` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
@@ -425,10 +425,10 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 | 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
 | 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |
 
-The source image is scaled to ~2 MP before the encoder (`ImageScaleToTotalPixels`,
-`megapixels: 2`, `resolution_steps: 16`), so the run happens at that size
+The source image is scaled to ~1 MP before the encoder (`ImageScaleToTotalPixels`,
+`megapixels: 1`, `resolution_steps: 16`), so the run happens at that size
 instead of the input resolution. The node is **unconditional**: a source
-below 2 MP is upscaled and a larger one downscaled (aspect ratio preserved,
+below 1 MP is upscaled and a larger one downscaled (aspect ratio preserved,
 width/height on the family's 16 px grid); it is a VRAM budget clamp, not an
 "only if larger" rule.
 

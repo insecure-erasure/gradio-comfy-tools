@@ -572,7 +572,7 @@ def test_qwen21_switches_are_lazy_impact_switches(qwf):
 
 
 def test_qwen21_source_scale_uses_the_family_grid(qwf):
-    """The 2 MP clamp sits in front of the encoder on the 16 px grid.
+    """The 1 MP clamp sits in front of the encoder on the 16 px grid.
 
     ``ImageScaleToTotalPixels`` is unconditional (it scales both ways), so it
     is a budget clamp, not an "only if larger" rule; ``resolution_steps``
@@ -581,7 +581,7 @@ def test_qwen21_source_scale_uses_the_family_grid(qwf):
     scale_id = _id_by_title(qwf, "ImageScaleToTotalPixels")
     scale = qwf[scale_id]
     assert scale["class_type"] == "ImageScaleToTotalPixels"
-    assert scale["inputs"]["megapixels"] == 2
+    assert scale["inputs"]["megapixels"] == 1
     assert scale["inputs"]["resolution_steps"] == 16
     assert scale["inputs"]["image"] == [_id_by_title(qwf, "Load Image (URL/Path)"), 0]
     assert _node_by_title(qwf, "Text Encode Qwen Image 2.1")["inputs"]["images.image_1"] == (

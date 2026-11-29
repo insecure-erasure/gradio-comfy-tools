@@ -382,7 +382,7 @@
   "672": {
     "inputs": {
       "upscale_method": "lanczos",
-      "megapixels": 2,
+      "megapixels": 1,
       "resolution_steps": 16,
       "image": [
         "659",

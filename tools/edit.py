@@ -12,8 +12,8 @@ Two families are supported:
 
 - ``flux2`` (default) — the original graph, unchanged.
 - ``qwen21`` — ``qwen_image_21_edit.json``: a single-stage Qwen Image 2.1
-  edit. The source image is scaled to ~2 MP (``ImageScaleToTotalPixels``,
-  ``megapixels: 2``, 16 px grid; unconditional, so small sources are upscaled
+  edit. The source image is scaled to ~1 MP (``ImageScaleToTotalPixels``,
+  ``megapixels: 1``, 16 px grid; unconditional, so small sources are upscaled
   too) and feeds ``TextEncodeQwenImage21``, whose LATENT output becomes the
   sampler input. Its checkpoint comes from the same family definition the
   Generate tool uses (``FAMILY_CONFIGS["qwen21"]["base_models"]``): Qwen Image
