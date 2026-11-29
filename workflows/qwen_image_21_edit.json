@@ -73,102 +73,6 @@
       "ver": "1.0.2512112053"
     }
   },
-  "670": {
-    "inputs": {
-      "PowerLoraLoaderHeaderWidget": {
-        "type": "PowerLoraLoaderHeaderWidget"
-      },
-      "➕ Add Lora": "",
-      "lora_1": {
-        "on": true,
-        "lora": "qwen21/qwen-image-2.1-restore.safetensors",
-        "strength": 1
-      },
-      "model": [
-        "655:652",
-        0
-      ]
-    },
-    "class_type": "Power Lora Loader (rgthree)",
-    "_meta": {
-      "title": "Restore LoRA"
-    }
-  },
-  "671": {
-    "inputs": {
-      "switch": [
-        "668",
-        0
-      ],
-      "on_false": [
-        "655:652",
-        0
-      ],
-      "on_true": [
-        "670",
-        0
-      ]
-    },
-    "class_type": "ComfySwitchNode",
-    "_meta": {
-      "title": "Model selector"
-    }
-  },
-  "666": {
-    "inputs": {
-      "value": "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors."
-    },
-    "class_type": "PrimitiveStringMultiline",
-    "_meta": {
-      "title": "Restore prompt"
-    }
-  },
-  "667": {
-    "inputs": {
-      "string_a": [
-        "666",
-        0
-      ],
-      "string_b": [
-        "664",
-        0
-      ],
-      "delimiter": "\n\n"
-    },
-    "class_type": "StringConcatenate",
-    "_meta": {
-      "title": "Prompt (restore)"
-    }
-  },
-  "668": {
-    "inputs": {
-      "value": false
-    },
-    "class_type": "PrimitiveBoolean",
-    "_meta": {
-      "title": "Restore mode"
-    }
-  },
-  "669": {
-    "inputs": {
-      "switch": [
-        "668",
-        0
-      ],
-      "on_false": [
-        "664",
-        0
-      ],
-      "on_true": [
-        "667",
-        0
-      ]
-    },
-    "class_type": "ComfySwitchNode",
-    "_meta": {
-      "title": "Prompt selector"
-    }
-  },
   "496": {
     "inputs": {
       "prompt": [
@@ -182,7 +86,7 @@
         0
       ],
       "images.image_1": [
-        "659",
+        "672",
         0
       ],
       "vae": [
@@ -238,7 +142,7 @@
   },
   "500": {
     "inputs": {
-      "noise_seed": 377270554281477
+      "noise_seed": 0
     },
     "class_type": "RandomNoise",
     "_meta": {
@@ -273,7 +177,7 @@
         0
       ],
       "sigmas": [
-        "656",
+        "676",
         0
       ],
       "latent_image": [
@@ -330,28 +234,6 @@
       "ver": "1.0.2512112053"
     }
   },
-  "656": {
-    "inputs": {
-      "selection_setting": [
-        "655:650",
-        0
-      ],
-      "input_1": [
-        "501",
-        0
-      ],
-      "input_2": [
-        "504",
-        0
-      ]
-    },
-    "class_type": "TwoWaySwitch",
-    "_meta": {
-      "title": "Sigmas selector",
-      "cnr_id": "controlaltai-nodes",
-      "ver": "721492b66c9cede8ae23ae10615462ad80cfd061"
-    }
-  },
   "659": {
     "inputs": {
       "source": "url",
@@ -389,7 +271,178 @@
       "ver": "0.46.3"
     }
   },
-  "655:649": {
+  "666": {
+    "inputs": {
+      "value": "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors."
+    },
+    "class_type": "PrimitiveStringMultiline",
+    "_meta": {
+      "title": "Restore prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "667": {
+    "inputs": {
+      "string_a": [
+        "666",
+        0
+      ],
+      "string_b": [
+        "664",
+        0
+      ],
+      "delimiter": "\n\n"
+    },
+    "class_type": "StringConcatenate",
+    "_meta": {
+      "title": "Prompt (restore)",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "668": {
+    "inputs": {
+      "value": false
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "Restore mode",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "669": {
+    "inputs": {
+      "switch": [
+        "668",
+        0
+      ],
+      "on_false": [
+        "664",
+        0
+      ],
+      "on_true": [
+        "667",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Prompt selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "670": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "675",
+        0
+      ],
+      "lora_1": {
+        "on": true,
+        "lora": "qwen21/qwen-image-2.1-restore.safetensors",
+        "strength": 1
+      }
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "Restore LoRA",
+      "cnr_id": "rgthree-comfy",
+      "ver": "1.0.2512112053"
+    }
+  },
+  "671": {
+    "inputs": {
+      "switch": [
+        "668",
+        0
+      ],
+      "on_false": [
+        "675",
+        0
+      ],
+      "on_true": [
+        "670",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Model selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "672": {
+    "inputs": {
+      "upscale_method": "lanczos",
+      "megapixels": 2,
+      "resolution_steps": 16,
+      "image": [
+        "659",
+        0
+      ]
+    },
+    "class_type": "ImageScaleToTotalPixels",
+    "_meta": {
+      "title": "ImageScaleToTotalPixels",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "675": {
+    "inputs": {
+      "select": [
+        "655_650",
+        0
+      ],
+      "sel_mode": false,
+      "input1": [
+        "655_651",
+        0
+      ],
+      "input2": [
+        "655_654",
+        0
+      ]
+    },
+    "class_type": "ImpactSwitch",
+    "_meta": {
+      "title": "Qwen 2.1 / Chatrlabs Omni (model)",
+      "cnr_id": "comfyui-impact-pack",
+      "ver": "8.28.2"
+    }
+  },
+  "676": {
+    "inputs": {
+      "select": [
+        "655_650",
+        0
+      ],
+      "sel_mode": false,
+      "input1": [
+        "501",
+        0
+      ],
+      "input2": [
+        "504",
+        0
+      ]
+    },
+    "class_type": "ImpactSwitch",
+    "_meta": {
+      "title": "Qwen 2.1 / Chatrlabs Omni (sigmas)",
+      "cnr_id": "comfyui-impact-pack",
+      "ver": "8.28.2"
+    }
+  },
+  "655_649": {
     "inputs": {
       "choice": "Qwen Image 2.1",
       "index": 0,
@@ -404,23 +457,7 @@
       "ver": "0.46.3"
     }
   },
-  "655:650": {
-    "inputs": {
-      "a": 1,
-      "b": [
-        "655:649",
-        1
-      ],
-      "operation": "add"
-    },
-    "class_type": "easy mathInt",
-    "_meta": {
-      "title": "Math Int",
-      "cnr_id": "comfyui-easy-use",
-      "ver": "1.3.6"
-    }
-  },
-  "655:651": {
+  "655_651": {
     "inputs": {
       "unet_name": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
       "weight_dtype": "default"
@@ -432,29 +469,7 @@
       "ver": "0.46.3"
     }
   },
-  "655:652": {
-    "inputs": {
-      "selection_setting": [
-        "655:650",
-        0
-      ],
-      "input_1": [
-        "655:651",
-        0
-      ],
-      "input_2": [
-        "655:654",
-        0
-      ]
-    },
-    "class_type": "TwoWaySwitch",
-    "_meta": {
-      "title": "Qwen 2.1 / Chatrlabs Omni",
-      "cnr_id": "controlaltai-nodes",
-      "ver": "721492b66c9cede8ae23ae10615462ad80cfd061"
-    }
-  },
-  "655:653": {
+  "655_653": {
     "inputs": {
       "unet_name": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
       "weight_dtype": "default"
@@ -466,12 +481,28 @@
       "ver": "0.46.3"
     }
   },
-  "655:654": {
+  "655_650": {
+    "inputs": {
+      "a": 1,
+      "b": [
+        "655_649",
+        1
+      ],
+      "operation": "add"
+    },
+    "class_type": "easy mathInt",
+    "_meta": {
+      "title": "Math Int",
+      "cnr_id": "comfyui-easy-use",
+      "ver": "1.3.6"
+    }
+  },
+  "655_654": {
     "inputs": {
       "lora_name": "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors",
       "strength_model": 1,
       "model": [
-        "655:653",
+        "655_653",
         0
       ]
     },

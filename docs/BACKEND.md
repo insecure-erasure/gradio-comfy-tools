@@ -347,7 +347,7 @@ to avoid that padding.
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model dropdown | `family` (qwen21) | `Load CLIP` / `Load VAE` |
-| Modal: **Model** (`qwen_image_2.1_turbo_mxfp8_simple.safetensors` / `qwen-image-2.1-step90000-MXFP8-simple.safetensors`) | `base_model` (exact filename) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
+| Modal: **Model** (`qwen_image_2.1_turbo_mxfp8_simple.safetensors` / `qwen-image-2.1-step90000-MXFP8-simple.safetensors`) | `base_model` (exact filename) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni (model)` (model switch) **and** `Qwen 2.1 / Chatrlabs Omni (sigmas)` (sigma switch) |
 | Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |
@@ -359,6 +359,15 @@ to avoid that padding.
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (same timestep-gated `ConditioningCombine` as `dit_var.json`) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.11 |
 | — (per checkpoint) | — | `Custom Combo` index/choice from `base_models[name]`; the Omni branch's turbo LoRA (`Load LoRA`) stays wired |
+
+Both routing switches are **`ImpactSwitch`** (Impact Pack, `GeneralSwitch`),
+not `TwoWaySwitch`: every `inputN` is declared `lazy` and `check_lazy_status`
+returns only the selected one, so with Qwen Image 2.1 the Omni checkpoint and
+its `omni-turbo-8step` LoRA are never loaded (and vice versa).
+`sel_mode: false` (select_on_execution) is what makes the choice dynamic at
+run time. Laziness saves VRAM/time only: ComfyUI still validates every node of
+the prompt, so both declared checkpoints and the LoRA must exist on the
+server.
 
 FLUX.2 writes the seed to `RandomNoise.noise_seed` and preserves the full
 uint64 range. Every tool preserves the max of its target node (uint64 for
@@ -406,18 +415,27 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
-| 📁 Upload / 🔗 previous / URL field | `image` | `Load Image (URL/Path)` → `TextEncodeQwenImage21.images.image_1` |
+| 📁 Upload / 🔗 previous / URL field | `image` | `Load Image (URL/Path)` → `ImageScaleToTotalPixels` (`megapixels: 2`, `resolution_steps: 16`) → `TextEncodeQwenImage21.images.image_1` |
 | Prompt | `prompt` | `Prompt` (primitive, injected verbatim) → `Text Encode Qwen Image 2.1.prompt`. No header, no scaffolding and nothing appended (no identity/preservation text). The encoder's `negative_prompt` is zeroed by `Conditioning Zero Out`, so no negative is injected |
 | 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
-| Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Sigmas selector` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
+| Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni (model)` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Qwen 2.1 / Chatrlabs Omni (sigmas)` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` (before the cache, so it applies to the single sampler) |
 | 🩹 Restore | `mode="restore"` | **composed in the graph**: `Restore prompt` constant + `StringConcatenate` (delimiter = real blank line) + `Restore mode` (boolean) + `Prompt selector` choose between the plain prompt and `Restore prompt` + `"\n\n"` + prompt. The same boolean drives `Model selector`, which inserts `Restore LoRA` — a dedicated `Power Lora Loader` with a single slot (`qwen21/qwen-image-2.1-restore.safetensors`, strength 1) — before the user's `Power Lora Loader` slots. The backend only writes `Prompt` and flips `Restore mode` — it injects no text and no LoRA |
 | 👣 Steps | **ignored** (stepper locked in the UI) | the schedules are the technique: `ManualSigmas` (8 steps) / `Qwen21Sigmas.steps = 8`; never overridden |
 | 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
 | 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |
 
-The source image reaches the sampler through the encoder's LATENT output, so
-the result keeps the source resolution (no resolution nodes in this graph).
+The source image is scaled to ~2 MP before the encoder (`ImageScaleToTotalPixels`,
+`megapixels: 2`, `resolution_steps: 16`), so the run happens at that size
+instead of the input resolution. The node is **unconditional**: a source
+below 2 MP is upscaled and a larger one downscaled (aspect ratio preserved,
+width/height on the family's 16 px grid); it is a VRAM budget clamp, not an
+"only if larger" rule.
+
+The two routing switches are **`ImpactSwitch`** (Impact Pack,
+`GeneralSwitch`), not `TwoWaySwitch`: their inputs are lazy, so only the
+selected checkpoint (and, in Restore, the restore LoRA) is evaluated.
+
 The workflow ships `qwen_image_2.1_vae_bf16.safetensors`; the builder always
 overrides it with the family VAE
 (`texture_fix_vae_for_qwen_image_2.1_bf16.safetensors`). `restore` is composed

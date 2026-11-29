@@ -20,6 +20,35 @@ def wf():
     return load_workflow()
 
 
+def _id_by_title(workflow: dict, title: str) -> str:
+    """Node id of the UNIQUE node titled ``title`` (no hardcoded ids)."""
+    ids = [k for k, n in workflow.items() if n.get("_meta", {}).get("title") == title]
+    assert len(ids) == 1, f"title {title!r} is missing or not unique ({len(ids)})"
+    return ids[0]
+
+
+def _node_by_title(workflow: dict, title: str) -> dict:
+    return workflow[_id_by_title(workflow, title)]
+
+
+def _qwen21_lora_node(workflow: dict) -> dict:
+    """The single ``LoraLoaderModelOnly`` (the Omni branch's turbo LoRA)."""
+    loras = [
+        n for n in workflow.values()
+        if isinstance(n, dict) and n.get("class_type") == "LoraLoaderModelOnly"
+    ]
+    assert len(loras) == 1, "expected exactly one LoRA loader"
+    return loras[0]
+
+
+def _qwen21_switches(workflow: dict) -> list[dict]:
+    """Both routing switches (model + sigma source), by class."""
+    return [
+        n for n in workflow.values()
+        if isinstance(n, dict) and n.get("class_type") == "ImpactSwitch"
+    ]
+
+
 def test_resolve_workflow_all_titles_present(wf):
     nodes = resolve_workflow(wf)
     for t in ["Load Image (URL/Path)", "Prompt", "RandomNoise", "Flux2Scheduler", "Power Lora Loader (rgthree)", "Color Match"]:
@@ -276,11 +305,14 @@ def test_qwen21_omni_checkpoint_selects_the_branch_and_its_lora(qwf):
     )
     assert meta["base_model"] == "Uncensored Omni"
     assert meta["combo_index"] == 1
+    from tools.edit import resolve_qwen21_workflow
+
+    nodes = resolve_qwen21_workflow(built)
     # The graph's own turbo LoRA stays wired on that branch.
-    assert built["655:654"]["inputs"]["lora_name"] == (
+    assert _qwen21_lora_node(built)["inputs"]["lora_name"] == (
         "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors"
     )
-    assert built["655:653"]["inputs"]["unet_name"] == (
+    assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == (
         "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
     )
 
@@ -334,9 +366,10 @@ def test_qwen21_restore_composes_in_the_graph(qwf):
         "lora": "qwen21/qwen-image-2.1-restore.safetensors",
         "strength": 1,
     }
-    assert restore["model"] == ["655:652", 0]
+    model_switch_id = nodes["Model selector"]["inputs"]["on_false"][0]
+    assert built[model_switch_id]["class_type"] == "ImpactSwitch"
+    assert restore["model"] == [model_switch_id, 0]
     assert nodes["Model selector"]["inputs"]["switch"] == ["668", 0]
-    assert nodes["Model selector"]["inputs"]["on_false"] == ["655:652", 0]
     assert nodes["Model selector"]["inputs"]["on_true"] == ["670", 0]
     # ...and the user's LoRA slots stack on top of that selector.
     assert built["492"]["inputs"]["model"] == ["671", 0]
@@ -480,3 +513,60 @@ def test_user_loras_never_land_in_the_restore_loader(wf, qwf):
         assert list(active) == ["lora_1"]
         assert active["lora_1"]["strength"] == 1
         assert "restore" in active["lora_1"]["lora"].lower()
+
+
+def test_qwen21_switches_are_lazy_impact_switches(qwf):
+    """Both routing switches must be Impact Pack's lazy ``ImpactSwitch``.
+
+    ``TwoWaySwitch`` (ControlAltAI) evaluates BOTH inputs, so selecting Qwen
+    Image 2.1 still loaded the Omni checkpoint and applied its turbo LoRA to
+    a model the switch then discarded. ``ImpactSwitch`` (``GeneralSwitch``)
+    declares every ``inputN`` as lazy and ``check_lazy_status`` requests only
+    the selected one, so the inactive branch is never evaluated (ComfyUI
+    still validates the files of the whole prompt).
+    """
+    switches = _qwen21_switches(qwf)
+    assert len(switches) == 2
+    assert not [
+        n for n in qwf.values()
+        if isinstance(n, dict) and n.get("class_type") == "TwoWaySwitch"
+    ]
+    combo = _node_by_title(qwf, "Custom Combo")
+    for switch in switches:
+        inputs = switch["inputs"]
+        # Dynamic at execution time (not select_on_prompt) ...
+        assert inputs["sel_mode"] is False
+        # ... and 1/2 from the Combo index + 1, never a literal.
+        math_int = qwf[str(inputs["select"][0])]
+        assert math_int["class_type"] == "easy mathInt"
+        operand, index_link = math_int["inputs"]["a"], math_int["inputs"]["b"]
+        assert (operand, index_link[1]) == (1, 1)
+        assert qwf[str(index_link[0])] is combo
+    # One switch routes the checkpoints, the other the sigma source.
+    by_input = {qwf[s["inputs"]["input1"][0]]["class_type"]: s for s in switches}
+    model_switch = by_input["UNETLoader"]
+    assert qwf[model_switch["inputs"]["input2"][0]]["class_type"] == "LoraLoaderModelOnly"
+    sigma_switch = by_input["ManualSigmas"]
+    assert qwf[sigma_switch["inputs"]["input2"][0]]["class_type"] == "Qwen21Sigmas"
+    assert {s["_meta"]["title"] for s in switches} == {
+        "Qwen 2.1 / Chatrlabs Omni (model)",
+        "Qwen 2.1 / Chatrlabs Omni (sigmas)",
+    }
+
+
+def test_qwen21_source_scale_uses_the_family_grid(qwf):
+    """The 2 MP clamp sits in front of the encoder on the 16 px grid.
+
+    ``ImageScaleToTotalPixels`` is unconditional (it scales both ways), so it
+    is a budget clamp, not an "only if larger" rule; ``resolution_steps``
+    keeps width/height on the family's ``vae_scale_factor`` (16).
+    """
+    scale_id = _id_by_title(qwf, "ImageScaleToTotalPixels")
+    scale = qwf[scale_id]
+    assert scale["class_type"] == "ImageScaleToTotalPixels"
+    assert scale["inputs"]["megapixels"] == 2
+    assert scale["inputs"]["resolution_steps"] == 16
+    assert scale["inputs"]["image"] == [_id_by_title(qwf, "Load Image (URL/Path)"), 0]
+    assert _node_by_title(qwf, "Text Encode Qwen Image 2.1")["inputs"]["images.image_1"] == (
+        [scale_id, 0]
+    )

@@ -117,7 +117,7 @@
       },
       "➕ Add Lora": "",
       "model": [
-        "647:540",
+        "651",
         0
       ]
     },
@@ -173,11 +173,11 @@
     "inputs": {
       "cfg": 1,
       "model": [
-        "647:540",
+        "651",
         0
       ],
       "positive": [
-        "537:535",
+        "537_535",
         0
       ],
       "negative": [
@@ -239,7 +239,7 @@
         1
       ],
       "steps": [
-        "605:586",
+        "605_586",
         0
       ]
     },
@@ -251,11 +251,11 @@
   "527": {
     "inputs": {
       "step": [
-        "604:587",
+        "604_587",
         0
       ],
       "sigmas": [
-        "545",
+        "653",
         0
       ]
     },
@@ -328,28 +328,6 @@
       "title": "KSamplerSelect 2",
       "cnr_id": "comfy-core",
       "ver": "0.46.3"
-    }
-  },
-  "545": {
-    "inputs": {
-      "selection_setting": [
-        "647:646",
-        0
-      ],
-      "input_1": [
-        "603:602",
-        0
-      ],
-      "input_2": [
-        "526",
-        0
-      ]
-    },
-    "class_type": "TwoWaySwitch",
-    "_meta": {
-      "title": "Qwen Image 2.1 / Chatrlabs Omni",
-      "cnr_id": "controlaltai-nodes",
-      "ver": "721492b66c9cede8ae23ae10615462ad80cfd061"
     }
   },
   "593": {
@@ -444,7 +422,7 @@
     "_meta": {
       "title": "Aspect ratio",
       "cnr_id": "comfy-core",
-      "ver": "0.27.0"
+      "ver": "0.46.3"
     }
   },
   "650": {
@@ -461,7 +439,53 @@
       "ver": "0.46.3"
     }
   },
-  "647:645": {
+  "651": {
+    "inputs": {
+      "select": [
+        "647_646",
+        0
+      ],
+      "sel_mode": false,
+      "input1": [
+        "647_486",
+        0
+      ],
+      "input2": [
+        "647_539",
+        0
+      ]
+    },
+    "class_type": "ImpactSwitch",
+    "_meta": {
+      "title": "Qwen 2.1 / Chatrlabs Omni (model)",
+      "cnr_id": "comfyui-impact-pack",
+      "ver": "8.28.2"
+    }
+  },
+  "653": {
+    "inputs": {
+      "select": [
+        "647_646",
+        0
+      ],
+      "sel_mode": false,
+      "input1": [
+        "603_602",
+        0
+      ],
+      "input2": [
+        "526",
+        0
+      ]
+    },
+    "class_type": "ImpactSwitch",
+    "_meta": {
+      "title": "Qwen 2.1 / Chatrlabs Omni (sigmas)",
+      "cnr_id": "comfyui-impact-pack",
+      "ver": "8.28.2"
+    }
+  },
+  "647_645": {
     "inputs": {
       "choice": "Qwen Image 2.1",
       "index": 0,
@@ -476,23 +500,7 @@
       "ver": "0.46.3"
     }
   },
-  "647:646": {
-    "inputs": {
-      "a": 1,
-      "b": [
-        "647:645",
-        1
-      ],
-      "operation": "add"
-    },
-    "class_type": "easy mathInt",
-    "_meta": {
-      "title": "Math Int",
-      "cnr_id": "comfyui-easy-use",
-      "ver": "1.3.6"
-    }
-  },
-  "647:486": {
+  "647_486": {
     "inputs": {
       "unet_name": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
       "weight_dtype": "default"
@@ -504,29 +512,7 @@
       "ver": "0.46.3"
     }
   },
-  "647:540": {
-    "inputs": {
-      "selection_setting": [
-        "647:646",
-        0
-      ],
-      "input_1": [
-        "647:486",
-        0
-      ],
-      "input_2": [
-        "647:539",
-        0
-      ]
-    },
-    "class_type": "TwoWaySwitch",
-    "_meta": {
-      "title": "Qwen 2.1 / Chatrlabs Omni",
-      "cnr_id": "controlaltai-nodes",
-      "ver": "721492b66c9cede8ae23ae10615462ad80cfd061"
-    }
-  },
-  "647:538": {
+  "647_538": {
     "inputs": {
       "unet_name": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
       "weight_dtype": "default"
@@ -538,23 +524,7 @@
       "ver": "0.46.3"
     }
   },
-  "647:539": {
-    "inputs": {
-      "lora_name": "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors",
-      "strength_model": 1,
-      "model": [
-        "647:538",
-        0
-      ]
-    },
-    "class_type": "LoraLoaderModelOnly",
-    "_meta": {
-      "title": "Load LoRA",
-      "cnr_id": "comfy-core",
-      "ver": "0.46.3"
-    }
-  },
-  "603:600": {
+  "603_600": {
     "inputs": {
       "sigmas": "1.0, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
     },
@@ -565,7 +535,7 @@
       "ver": "0.46.3"
     }
   },
-  "603:601": {
+  "603_601": {
     "inputs": {
       "sigmas": "1.0, 0.989, 0.978453, 0.95418, 0.926626, 0.89508, 0.845148, 0.704534, 0.414568, 0"
     },
@@ -576,29 +546,7 @@
       "ver": "0.46.3"
     }
   },
-  "603:602": {
-    "inputs": {
-      "switch": [
-        "593",
-        0
-      ],
-      "on_false": [
-        "603:600",
-        0
-      ],
-      "on_true": [
-        "603:601",
-        0
-      ]
-    },
-    "class_type": "ComfySwitchNode",
-    "_meta": {
-      "title": "Sigmas selector",
-      "cnr_id": "comfy-core",
-      "ver": "0.46.3"
-    }
-  },
-  "604:582": {
+  "604_582": {
     "inputs": {
       "int": 0
     },
@@ -609,7 +557,7 @@
       "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
     }
   },
-  "604:583": {
+  "604_583": {
     "inputs": {
       "int": 1
     },
@@ -620,18 +568,109 @@
       "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
     }
   },
-  "604:587": {
+  "605_652": {
+    "inputs": {
+      "int": 8
+    },
+    "class_type": "Primitive integer [Crystools]",
+    "_meta": {
+      "title": "Base steps",
+      "cnr_id": "ComfyUI-Crystools",
+      "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
+    }
+  },
+  "537_536": {
+    "inputs": {
+      "value": 0.11
+    },
+    "class_type": "FloatConstant",
+    "_meta": {
+      "title": "ConditioningTimestepThreshold",
+      "cnr_id": "comfyui-kjnodes",
+      "ver": "1.5.6"
+    }
+  },
+  "537_532": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "488",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Initial conditioning",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "647_646": {
+    "inputs": {
+      "a": 1,
+      "b": [
+        "647_645",
+        1
+      ],
+      "operation": "add"
+    },
+    "class_type": "easy mathInt",
+    "_meta": {
+      "title": "Math Int",
+      "cnr_id": "comfyui-easy-use",
+      "ver": "1.3.6"
+    }
+  },
+  "647_539": {
+    "inputs": {
+      "lora_name": "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors",
+      "strength_model": 1,
+      "model": [
+        "647_538",
+        0
+      ]
+    },
+    "class_type": "LoraLoaderModelOnly",
+    "_meta": {
+      "title": "Load LoRA",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "603_602": {
     "inputs": {
       "switch": [
         "593",
         0
       ],
       "on_false": [
-        "604:582",
+        "603_600",
         0
       ],
       "on_true": [
-        "604:583",
+        "603_601",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Sigmas selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "604_587": {
+    "inputs": {
+      "switch": [
+        "593",
+        0
+      ],
+      "on_false": [
+        "604_582",
+        0
+      ],
+      "on_true": [
+        "604_583",
         0
       ]
     },
@@ -642,32 +681,10 @@
       "ver": "0.46.3"
     }
   },
-  "605:586": {
-    "inputs": {
-      "switch": [
-        "593",
-        0
-      ],
-      "on_false": [
-        "605:652",
-        0
-      ],
-      "on_true": [
-        "605:651",
-        0
-      ]
-    },
-    "class_type": "ComfySwitchNode",
-    "_meta": {
-      "title": "Steps selector",
-      "cnr_id": "comfy-core",
-      "ver": "0.46.3"
-    }
-  },
-  "605:651": {
+  "605_651": {
     "inputs": {
       "a": [
-        "605:652",
+        "605_652",
         0
       ],
       "b": 1,
@@ -680,21 +697,29 @@
       "ver": "1.3.6"
     }
   },
-  "605:652": {
+  "537_533": {
     "inputs": {
-      "int": 8
+      "start": 0,
+      "end": [
+        "537_536",
+        0
+      ],
+      "conditioning": [
+        "537_532",
+        0
+      ]
     },
-    "class_type": "Primitive integer [Crystools]",
+    "class_type": "ConditioningSetTimestepRange",
     "_meta": {
-      "title": "Base steps",
-      "cnr_id": "ComfyUI-Crystools",
-      "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
+      "title": "ConditioningSetTimestepRange",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
     }
   },
-  "537:534": {
+  "537_534": {
     "inputs": {
       "start": [
-        "537:536",
+        "537_536",
         0
       ],
       "end": 1,
@@ -707,62 +732,39 @@
     "_meta": {
       "title": "ConditioningSetTimestepRange",
       "cnr_id": "comfy-core",
-      "ver": "0.27.0"
+      "ver": "0.46.3"
     }
   },
-  "537:536": {
+  "605_586": {
     "inputs": {
-      "value": 0.11
-    },
-    "class_type": "FloatConstant",
-    "_meta": {
-      "title": "ConditioningTimestepThreshold",
-      "cnr_id": "comfyui-kjnodes",
-      "ver": "1.3.1"
-    }
-  },
-  "537:532": {
-    "inputs": {
-      "text": "",
-      "clip": [
-        "488",
-        0
-      ]
-    },
-    "class_type": "CLIPTextEncode",
-    "_meta": {
-      "title": "Initial conditioning",
-      "cnr_id": "comfy-core",
-      "ver": "0.27.0"
-    }
-  },
-  "537:533": {
-    "inputs": {
-      "start": 0,
-      "end": [
-        "537:536",
+      "switch": [
+        "593",
         0
       ],
-      "conditioning": [
-        "537:532",
+      "on_false": [
+        "605_652",
+        0
+      ],
+      "on_true": [
+        "605_651",
         0
       ]
     },
-    "class_type": "ConditioningSetTimestepRange",
+    "class_type": "ComfySwitchNode",
     "_meta": {
-      "title": "ConditioningSetTimestepRange",
+      "title": "Steps selector",
       "cnr_id": "comfy-core",
-      "ver": "0.27.0"
+      "ver": "0.46.3"
     }
   },
-  "537:535": {
+  "537_535": {
     "inputs": {
       "conditioning_1": [
-        "537:533",
+        "537_533",
         0
       ],
       "conditioning_2": [
-        "537:534",
+        "537_534",
         0
       ]
     },
@@ -770,7 +772,7 @@
     "_meta": {
       "title": "Conditioning (Combine)",
       "cnr_id": "comfy-core",
-      "ver": "0.27.0"
+      "ver": "0.46.3"
     }
   }
 }

@@ -550,6 +550,36 @@ def qwf():
     return load_qwen21_workflow()
 
 
+def _qwen21_switches(workflow: dict) -> list[dict]:
+    """Both routing switches (model + sigma source), by class -- not by id."""
+    return [
+        n for n in workflow.values()
+        if isinstance(n, dict) and n.get("class_type") == "ImpactSwitch"
+    ]
+
+
+def _qwen21_lora_node(workflow: dict) -> dict:
+    """The single ``LoraLoaderModelOnly`` (the Omni branch's turbo LoRA)."""
+    loras = [
+        n for n in workflow.values()
+        if isinstance(n, dict) and n.get("class_type") == "LoraLoaderModelOnly"
+    ]
+    assert len(loras) == 1, "expected exactly one LoRA loader"
+    return loras[0]
+
+
+def _qwen21_steps_plus_one(workflow: dict) -> dict:
+    """The ``Math Int`` that adds 1 to ``Base steps`` (variability count)."""
+    base = resolve_qwen21_workflow(workflow)["Base steps"]
+    for node in workflow.values():
+        if not isinstance(node, dict) or node.get("class_type") != "easy mathInt":
+            continue
+        source = node["inputs"].get("a")
+        if isinstance(source, (list, tuple)) and source and workflow.get(str(source[0])) is base:
+            return node
+    raise AssertionError("Math Int (+1) fed by Base steps not found")
+
+
 def test_qwen21_resolve_titles(qwf):
     nodes = resolve_qwen21_workflow(qwf)
     for t in [
@@ -723,7 +753,7 @@ def test_qwen21_uncensored_omni_checkpoint(qwf):
         "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
     )
     # The Omni turbo LoRA stays wired on its branch.
-    assert built["647:539"]["inputs"]["lora_name"] == (
+    assert _qwen21_lora_node(built)["inputs"]["lora_name"] == (
         "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors"
     )
 
@@ -740,7 +770,7 @@ def test_qwen21_variability(qwf, base_model):
     # the graph's mathInt derives the variability count (base + 1).
     assert nodes["Increase randomness"]["inputs"]["value"] is True
     assert nodes["Base steps"]["inputs"]["int"] == 8
-    assert built["605:651"]["inputs"]["b"] == 1
+    assert _qwen21_steps_plus_one(built)["inputs"]["b"] == 1
     assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 9
 
 
@@ -840,12 +870,54 @@ def test_qwen21_deep_copy_not_mutating_source(qwf):
     built, _ = build_qwen21_workflow(
         qwf, base_model="Uncensored Omni", variability=True, prompt="hi", seed=7
     )
-    assert qwf["647:645"]["inputs"]["index"] == 0
-    assert qwf["647:645"]["inputs"]["choice"] == "Qwen Image 2.1"
-    assert qwf["509"]["inputs"]["noise_seed"] == 0
-    assert qwf["593"]["inputs"]["value"] is False
-    assert qwf["605:652"]["inputs"]["int"] == 8
-    assert built["647:645"]["inputs"]["index"] == 1
-    assert built["647:645"]["inputs"]["choice"] == "Uncensored Omni"
-    assert built["509"]["inputs"]["noise_seed"] == 7
-    assert built["593"]["inputs"]["value"] is True
+    source = resolve_qwen21_workflow(qwf)
+    result = resolve_qwen21_workflow(built)
+    assert source["Custom Combo"]["inputs"]["index"] == 0
+    assert source["Custom Combo"]["inputs"]["choice"] == "Qwen Image 2.1"
+    assert source["RandomNoise"]["inputs"]["noise_seed"] == 0
+    assert source["Increase randomness"]["inputs"]["value"] is False
+    assert source["Base steps"]["inputs"]["int"] == 8
+    assert result["Custom Combo"]["inputs"]["index"] == 1
+    assert result["Custom Combo"]["inputs"]["choice"] == "Uncensored Omni"
+    assert result["RandomNoise"]["inputs"]["noise_seed"] == 7
+    assert result["Increase randomness"]["inputs"]["value"] is True
+
+
+def test_qwen21_switches_are_lazy_impact_switches(qwf):
+    """Both routing switches must be Impact Pack's lazy ``ImpactSwitch``.
+
+    ``TwoWaySwitch`` (ControlAltAI) evaluates BOTH inputs, so selecting Qwen
+    Image 2.1 still loaded the Omni checkpoint and applied its turbo LoRA to
+    a model the switch then discarded. ``ImpactSwitch`` (``GeneralSwitch``)
+    declares every ``inputN`` as lazy and ``check_lazy_status`` requests only
+    the selected one, so the inactive branch is never evaluated (ComfyUI
+    still validates the files of the whole prompt).
+    """
+    switches = _qwen21_switches(qwf)
+    assert len(switches) == 2
+    assert not [
+        n for n in qwf.values()
+        if isinstance(n, dict) and n.get("class_type") == "TwoWaySwitch"
+    ]
+    combo = resolve_qwen21_workflow(qwf)["Custom Combo"]
+    for switch in switches:
+        inputs = switch["inputs"]
+        # Dynamic at execution time (not select_on_prompt) ...
+        assert inputs["sel_mode"] is False
+        # ... and 1/2 from the Combo index + 1, never a literal.
+        math_int = qwf[str(inputs["select"][0])]
+        assert math_int["class_type"] == "easy mathInt"
+        operand, index_link = math_int["inputs"]["a"], math_int["inputs"]["b"]
+        assert (operand, index_link[1]) == (1, 1)
+        assert qwf[str(index_link[0])] is combo
+    # One switch routes the checkpoints, the other the sigma source.
+    by_input = {qwf[s["inputs"]["input1"][0]]["class_type"]: s for s in switches}
+    model_switch = by_input["UNETLoader"]
+    assert qwf[model_switch["inputs"]["input2"][0]]["class_type"] == "LoraLoaderModelOnly"
+    sigma_switch = by_input["ComfySwitchNode"]
+    assert qwf[sigma_switch["inputs"]["input2"][0]]["class_type"] == "Qwen21Sigmas"
+    # Distinct titles keep the graph readable and ``resolve_node`` unambiguous.
+    assert {s["_meta"]["title"] for s in switches} == {
+        "Qwen 2.1 / Chatrlabs Omni (model)",
+        "Qwen 2.1 / Chatrlabs Omni (sigmas)",
+    }

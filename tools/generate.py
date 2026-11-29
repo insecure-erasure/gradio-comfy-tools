@@ -16,10 +16,12 @@ first-step threshold), never the technique.
 "Increase randomness" knob is a workflow input rather than a different file,
 so ``qwen21`` is dispatched to ``build_qwen21_workflow`` whether or not
 variability is on. That graph also carries the family's two checkpoints: a
-``Custom Combo`` drives one ``TwoWaySwitch`` for the model and another for the
-sigma source, because each checkpoint needs its own schedule. The sigma
-schedule pins the step count (8 normally, 9 with variability), so the user
-``steps`` value is ignored for this family.
+``Custom Combo`` drives two ``ImpactSwitch`` nodes -- one for the model, one
+for the sigma source -- because each checkpoint needs its own schedule. Both
+are lazy (Impact Pack ``check_lazy_status``), so only the selected checkpoint
+is evaluated: the inactive UNET + LoRA branch is never loaded (ComfyUI still
+validates both files). The sigma schedule pins the step count (8 normally, 9
+with variability), so the user ``steps`` value is ignored for this family.
 
 ``FAMILY_CONFIGS`` is the single source of truth for the family data.
 ``MODEL_CONFIGS`` and ``VARIABILITY_CONFIGS`` are derived views kept for

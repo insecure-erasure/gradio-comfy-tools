@@ -12,14 +12,16 @@ Two families are supported:
 
 - ``flux2`` (default) — the original graph, unchanged.
 - ``qwen21`` — ``qwen_image_21_edit.json``: a single-stage Qwen Image 2.1
-  edit. The source image feeds ``TextEncodeQwenImage21``, whose LATENT output
-  becomes the sampler input, so the result keeps the source resolution. Its
-  checkpoint comes from the same family definition the Generate tool uses
-  (``FAMILY_CONFIGS["qwen21"]["base_models"]``): Qwen Image 2.1 turbo (fixed
-  ManualSigmas list) or the Uncensored Omni finetune, which the graph runs
-  through its own 8-step turbo LoRA. Both the model and the sigma source are
-  selected by the graph's ``Custom Combo``, so ``base_model`` is what picks
-  them. The sigma schedules are NOT touched: 8 steps, never overridden.
+  edit. The source image is scaled to ~2 MP (``ImageScaleToTotalPixels``,
+  ``megapixels: 2``, 16 px grid; unconditional, so small sources are upscaled
+  too) and feeds ``TextEncodeQwenImage21``, whose LATENT output becomes the
+  sampler input. Its checkpoint comes from the same family definition the
+  Generate tool uses (``FAMILY_CONFIGS["qwen21"]["base_models"]``): Qwen Image
+  2.1 turbo (fixed ManualSigmas list) or the Uncensored Omni finetune, which
+  the graph runs through its own 8-step turbo LoRA. Both the model and the
+  sigma source are selected by the graph's ``Custom Combo`` through two lazy
+  ``ImpactSwitch`` nodes, so ``base_model`` is what picks them. The sigma
+  schedules are NOT touched: 8 steps, never overridden.
 """
 
 from __future__ import annotations
