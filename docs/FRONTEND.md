@@ -27,9 +27,10 @@ Full-screen app (`100dvh`, no page scroll), in columns:
   left + 5 tab buttons (in **landscape**). The right side holds
   `#tabsToolbar`, a per-tab toolbar rebuilt by `renderToolbar(tab)` in
   `static/js/tabs.js`:
-  - **Generate**: Model dropdown (Krea 2, FLUX.2 Klein, Z-Image Turbo —
-    default **Krea 2**) + ⚙️ + ↺
-  - **Edit**: ⚙️ + ↺ (no model selector)
+  - **Generate**: Model dropdown (Krea 2, FLUX.2 Klein, Z-Image Turbo, Qwen
+    Image 2.1 — default **Krea 2**) + ⚙️ + ↺
+  - **Edit**: Model dropdown (FLUX.2 Klein — default —, Qwen Image 2.1) + ⚙️
+    + ↺
   - **Face swap**: ⚙️ + ↺ (no model selector)
   - **Upscale**: ↺ only (SeedVR2 fixed, no ⚙️)
   - **Video**: Model dropdown (Wan 2.1, Wan 2.2) + ⚙️ + ↺
@@ -267,11 +268,11 @@ empty and the prompt fills it; see also deviation 14):
   - the ⚙️ **Model** field lists that family's installed checkpoints
     (`/api/diffusion-models?family=...`, sent as `base_model` + `base_family`).
   - **Qwen Image 2.1** pins 👣 steps at 8 (the graph's sigma schedule is the
-    technique) and disables the ⛶ chip's −/+ plus the input; it disables
-    🎨 Color match (no `ColorMatch` node in that graph, value forced to 0) and
-    makes 🧩 Extend (outpaint) and the ⛶ chip inert — the Qwen flow cannot
-    outpaint yet. Switching back to FLUX.2 restores all three controls and the
-    default step count.
+    technique) and locks the 👣 input and its −/+ buttons; it disables
+    🎨 Color match (no `ColorMatch` node in that graph, value forced to 0, its
+    stepper inert) and makes 🧩 Extend (outpaint) and the ⛶ chip inert — the
+    Qwen flow cannot outpaint yet. Switching back to FLUX.2 restores all three
+    controls and the default step count (6).
 - **Actions**: 🪄 refine · 🩹 Restore · 🧩 Extend · 🖌️ Edit. The Edit button
   requires a prompt; Restore is always active; Extend is disabled (button and
   ⛶ chip) while the Qwen family is selected.
