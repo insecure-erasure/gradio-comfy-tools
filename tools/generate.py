@@ -12,6 +12,15 @@ two SamplerCustomAdvanced stages). Only the injection map changes (model
 stack, prompt/resolution/steps/seed/LoRAs/initial conditioning and the
 first-step threshold), never the technique.
 
+``qwen_image_21.json`` serves BOTH modes for the Qwen Image 2.1 family: the
+"Increase randomness" knob is a workflow input rather than a different file,
+so ``qwen21`` / ``qwen21_omni`` are dispatched to ``build_qwen21_workflow``
+whether or not variability is on. That graph also carries the checkpoint
+choice: a ``Custom Combo`` drives one ``TwoWaySwitch`` for the model and
+another for the sigma source, because each checkpoint needs its own schedule.
+The sigma schedule pins the step count (8 normally, 9 with variability), so
+the user ``steps`` value is ignored for these families.
+
 ``FAMILY_CONFIGS`` is the single source of truth for the family data.
 ``MODEL_CONFIGS`` and ``VARIABILITY_CONFIGS`` are derived views kept for
 compatibility. ``vae_scale_factor`` is 16 for every family here so the
@@ -32,7 +41,13 @@ from tools import _common
 from tools._common import WorkflowError
 
 WORKFLOW_FILE = "workflows/smart_generate_image.json"
+QWEN21_WORKFLOW_FILE = "workflows/qwen_image_21.json"
 VARIABILITY_FAMILY = "zimage"  # default family for variability mode
+# Families backed by qwen_image_21.json. Both run the SAME graph in standard
+# and variability mode (the toggle is a node input); only the checkpoint
+# loaded by the active branch differs.
+QWEN21_FAMILIES = ("qwen21", "qwen21_omni")
+DEFAULT_QWEN21_FAMILY = "qwen21"
 
 # Single source of truth for the Generate families. ``standard`` feeds the
 # single-stage workflow; ``variability`` feeds the two-stage "Increase
@@ -52,6 +67,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "sampler": "euler",
             "scheduler": "simple",
             "sigma_selector_index": 1,
+            "fixed_steps": False,
         },
         "variability": {
             "workflow": "workflows/dit_var.json",
@@ -72,6 +88,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "sampler": "euler",
             "scheduler": "simple",
             "sigma_selector_index": 1,
+            "fixed_steps": False,
         },
         "variability": {
             "workflow": "workflows/dit_var.json",
@@ -92,11 +109,63 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "sampler": "euler",
             "scheduler": "",
             "sigma_selector_index": 2,
+            "fixed_steps": False,
         },
         "variability": {
             "workflow": "workflows/flux2_var.json",
             "steps": 7,
             "timestep_threshold": 0.13,
+            "divisible_by": 16,
+        },
+    },
+    # Qwen Image 2.1 (turbo, 8-step distilled) — the default base model of
+    # the pair. Its sigmas are a fixed list, so the step count is pinned.
+    "qwen21": {
+        "model": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+        "text_encoder": "qwen3_vl_8b_nvfp4.safetensors",
+        "vae": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
+        "clip_type": "qwen_image",
+        "combo_index": 0,
+        "combo_choice": "Qwen Image 2.1",
+        "standard": {
+            "vae_scale_factor": 16,
+            "cfg": 1.0,
+            "steps": 8,
+            "sampler": "euler",
+            "scheduler": "",
+            "sigma_selector_index": 1,
+            "fixed_steps": True,
+        },
+        "variability": {
+            "workflow": QWEN21_WORKFLOW_FILE,
+            "steps": 9,
+            "timestep_threshold": 0.11,
+            "divisible_by": 16,
+        },
+    },
+    # Chatrlabs Omni: same 2.1 base + its 8-step turbo LoRA. Its sigmas are
+    # computed by "Chatrlabs Omni Sigmas" from the latent size + steps, but
+    # the step count is pinned to the same 8/9 pair for now.
+    "qwen21_omni": {
+        "model": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+        "text_encoder": "qwen3_vl_8b_nvfp4.safetensors",
+        "vae": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
+        "clip_type": "qwen_image",
+        "combo_index": 1,
+        "combo_choice": "Uncensored Omni",
+        "standard": {
+            "vae_scale_factor": 16,
+            "cfg": 1.0,
+            "steps": 8,
+            "sampler": "euler",
+            "scheduler": "",
+            "sigma_selector_index": 1,
+            "fixed_steps": True,
+        },
+        "variability": {
+            "workflow": QWEN21_WORKFLOW_FILE,
+            "steps": 9,
+            "timestep_threshold": 0.11,
             "divisible_by": 16,
         },
     },
@@ -115,6 +184,10 @@ MODEL_CONFIGS: dict[str, dict[str, Any]] = {
         "scheduler": cfg["standard"]["scheduler"],
         "clip_type": cfg["clip_type"],
         "sigma_selector_index": cfg["standard"]["sigma_selector_index"],
+        # True for the families whose step count is pinned by the workflow's
+        # sigma schedule (Qwen Image 2.1): the UI locks its stepper and the
+        # builder ignores the requested value.
+        "fixed_steps": cfg["standard"]["fixed_steps"],
     }
     for family, cfg in FAMILY_CONFIGS.items()
 }
@@ -157,6 +230,11 @@ class GenerateError(ValueError):
 
 def load_workflow() -> dict[str, dict]:
     return _common.load_workflow_json(WORKFLOW_FILE)
+
+
+def load_qwen21_workflow() -> dict[str, dict]:
+    """Load the Qwen Image 2.1 / Chatrlabs Omni text-to-image graph."""
+    return _common.load_workflow_json(QWEN21_WORKFLOW_FILE)
 
 
 def load_variability_workflow(family: str = VARIABILITY_FAMILY) -> dict[str, dict]:
@@ -209,6 +287,32 @@ def resolve_variability_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Power Lora Loader (rgthree)",
         "KSampler (Advanced) 1",
         "KSampler (Advanced) 2",
+        "Random Preview Image",
+    ])
+
+
+def resolve_qwen21_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
+    """Resolve the qwen_image_21.json nodes by title.
+
+    Covers both families: the two UNETLoaders are resolved so the builder can
+    write the model override into the branch the Combo selects, and only the
+    active one is touched.
+    """
+    return _resolve_nodes(workflow, [
+        "Load CLIP",
+        "Load VAE",
+        "Qwen Image 2.1 Model",
+        "Chatrlabs Omni Model",
+        "Custom Combo",
+        "Aspect ratio",
+        "Flux Resolution Calc",
+        "Prompt",
+        "Initial conditioning",
+        "ConditioningTimestepThreshold",
+        "Power Lora Loader (rgthree)",
+        "Base steps",
+        "Increase randomness",
+        "RandomNoise",
         "Random Preview Image",
     ])
 
@@ -351,9 +455,17 @@ def _inject_variability_conditioning(
     p: dict[str, Any],
     initial_conditioning: str,
     threshold: float,
+    *,
+    prompt_title: str = "Prompt here",
+    prompt_key: str = "text",
 ) -> None:
-    """Prompt + first-step conditioning + threshold for dit/flux2 variability."""
-    nodes["Prompt here"]["inputs"]["text"] = p["prompt"]
+    """Prompt + first-step conditioning + threshold (dit/flux2/qwen21).
+
+    ``prompt_title``/``prompt_key`` differ per graph: the dit and flux2
+    workflows use ``Prompt here`` / ``text``, qwen_image_21.json uses the
+    ``Prompt`` primitive / ``value``.
+    """
+    nodes[prompt_title]["inputs"][prompt_key] = p["prompt"]
     nodes["Initial conditioning"]["inputs"]["text"] = initial_conditioning.strip()
     nodes["ConditioningTimestepThreshold"]["inputs"]["value"] = threshold
 
@@ -380,6 +492,11 @@ def build_workflow(
     Returns ``(workflow, meta)`` where ``meta`` carries resolved info for
     logging/tests: reduced W:H, resolved steps, resolved seed, family config.
     """
+    if family in QWEN21_FAMILIES:
+        raise GenerateError(
+            f"Family {family!r} uses {QWEN21_WORKFLOW_FILE}; call "
+            "build_qwen21_workflow (generate_image dispatches it for you)"
+        )
     if family not in MODEL_CONFIGS:
         raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}")
     cfg = MODEL_CONFIGS[family]
@@ -506,6 +623,117 @@ def _build_flux2_variability_workflow(
     return wf, meta
 
 
+def build_qwen21_workflow(
+    workflow: dict[str, dict],
+    *,
+    family: str = DEFAULT_QWEN21_FAMILY,
+    variability: bool = False,
+    prompt: str = "",
+    aspect_ratio: str = DEFAULT_ASPECT_RATIO,
+    megapixel: float = DEFAULT_MEGAPIXEL,
+    steps: int = 0,
+    seed: int = -1,
+    lora_config: str = "[]",
+    model: str = "",
+    initial_conditioning: str = "",
+) -> tuple[dict[str, dict], dict[str, Any]]:
+    """Inject parameters into the Qwen Image 2.1 / Chatrlabs Omni graph.
+
+    One graph covers both checkpoints AND both modes:
+
+    - the ``Custom Combo`` index selects the branch, and a ``mathInt(+1)``
+      feeds the same index to the model switch and to the sigma-source
+      switch (fixed ``ManualSigmas`` for Qwen 2.1, computed ``Qwen21Sigmas``
+      for Omni);
+    - ``Increase randomness`` wraps five switches (split step 0/1, the
+      ManualSigmas pair, the Omni step count, and the stage-2 latent/noise).
+
+    ``steps`` is accepted for signature parity with the other builders and
+    **ignored**: the schedule pins the step count (``standard.steps``, or
+    ``variability.steps`` in variability mode). For Qwen 2.1 the lists are
+    baked into ``ManualSigmas``; for Omni the count comes from ``Base steps``
+    and the variability toggle derives ``base + 1`` (the graph's ``mathInt``),
+    so ``Base steps`` is written with the standard value in both modes.
+
+    As in the other variability workflows, the LoRA loader feeds stage 2
+    only, and the seed goes to the single shared ``RandomNoise``.
+    """
+    if family not in QWEN21_FAMILIES:
+        raise GenerateError(
+            f"build_qwen21_workflow requires family in {list(QWEN21_FAMILIES)}, "
+            f"got {family!r}"
+        )
+    fcfg = FAMILY_CONFIGS[family]  # carries the Combo index/choice
+    cfg = MODEL_CONFIGS[family]
+    vcfg = VARIABILITY_CONFIGS[family]
+    # The sigma source pins the steps: 8 normally, 9 with variability. The
+    # frontend locks its stepper for these families (FAMILY_DEFAULTS.fixedSteps)
+    # so the value it sends is irrelevant, and the meta below reports the
+    # step count that will actually run.
+    effective_steps = int(vcfg["steps"] if variability else cfg["steps"])
+    p = _normalize_params(
+        prompt=prompt,
+        steps=effective_steps,
+        family_cfg=cfg,
+        megapixel=megapixel,
+        aspect_ratio=aspect_ratio,
+        seed=seed,
+        lora_config=lora_config,
+        model=model,
+        seed_max=RANDOM_NOISE_SEED_MAX,
+    )
+
+    wf: dict[str, dict] = json.loads(json.dumps(workflow))  # deep copy
+    nodes = resolve_qwen21_workflow(wf)
+
+    # Shared trunk: CLIP/VAE, the branch model, resolution, gated conditioning
+    # and LoRAs. Only the selected branch's UNETLoader is touched, so a model
+    # override never leaks into the other checkpoint.
+    nodes["Load CLIP"]["inputs"]["clip_name"] = cfg["text_encoder"]
+    nodes["Load CLIP"]["inputs"]["type"] = cfg["clip_type"]
+    nodes["Load VAE"]["inputs"]["vae_name"] = cfg["vae"]
+    branch = (
+        "Chatrlabs Omni Model" if family == "qwen21_omni" else "Qwen Image 2.1 Model"
+    )
+    nodes[branch]["inputs"]["unet_name"] = p["model"] or cfg["model"]
+    nodes["Custom Combo"]["inputs"]["index"] = fcfg["combo_index"]
+    nodes["Custom Combo"]["inputs"]["choice"] = fcfg["combo_choice"]
+
+    _inject_resolution(nodes, p, megapixel, cfg["vae_scale_factor"])
+    _inject_variability_conditioning(
+        nodes,
+        p,
+        initial_conditioning,
+        vcfg["timestep_threshold"],
+        prompt_title="Prompt",
+        prompt_key="value",
+    )
+    _inject_loras(nodes, p)
+
+    # Base steps is the STANDARD count; the variability branch derives +1.
+    nodes["Base steps"]["inputs"]["int"] = int(cfg["steps"])
+    nodes["Increase randomness"]["inputs"]["value"] = bool(variability)
+    nodes["RandomNoise"]["inputs"]["noise_seed"] = p["seed"]
+
+    meta = {
+        "family": family,
+        "model": nodes[branch]["inputs"]["unet_name"],
+        "branch": branch,
+        "combo_index": fcfg["combo_index"],
+        "reduced_w": p["reduced_w"],
+        "reduced_h": p["reduced_h"],
+        "steps": effective_steps,
+        "seed": p["seed"],
+        "megapixel": megapixel,
+        "divisible_by": cfg["vae_scale_factor"],
+        "timestep_threshold": vcfg["timestep_threshold"],
+        "variability": bool(variability),
+        "fixed_steps": True,
+        "workflow": "qwen_image_21.json",
+    }
+    return wf, meta
+
+
 def build_variability_workflow(
     workflow: dict[str, dict],
     *,
@@ -523,8 +751,10 @@ def build_variability_workflow(
 
     Z-Image Turbo and Krea 2 use ``dit_var.json`` (this function); FLUX.2 is
     dispatched to ``_build_flux2_variability_workflow`` because it uses the
-    Flux2Scheduler + SplitSigmas graph. The two-stage sampler technique is
-    fixed in each workflow and must NOT be overridden. Only the model stack,
+    Flux2Scheduler + SplitSigmas graph, and the Qwen Image 2.1 families to
+    ``build_qwen21_workflow`` (same file as their standard mode, the toggle
+    being a node input). The two-stage sampler technique is fixed in each
+    workflow and must NOT be overridden. Only the model stack,
     prompt, resolution, steps, seed, LoRAs, the model override, the initial
     conditioning and the family-specific first-step threshold are injected.
 
@@ -534,6 +764,20 @@ def build_variability_workflow(
     both stages — they split a single 0..N schedule. The LoRA loader feeds
     the second stage only, which is deliberate.
     """
+    if family in QWEN21_FAMILIES:
+        return build_qwen21_workflow(
+            workflow,
+            family=family,
+            variability=True,
+            prompt=prompt,
+            aspect_ratio=aspect_ratio,
+            megapixel=megapixel,
+            steps=steps,
+            seed=seed,
+            lora_config=lora_config,
+            model=model,
+            initial_conditioning=initial_conditioning,
+        )
     if family == "flux2":
         return _build_flux2_variability_workflow(
             workflow,
@@ -620,11 +864,28 @@ def generate_image(
 
     ``variability=True`` (the "Increase randomness" advanced option) selects
     the two-stage high-variability workflow for the family: dit_var.json for
-    Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. Other families are
-    rejected. ``initial_conditioning`` is the conditioning that replaces the
-    prompt for the first timestep slice of that workflow (ignored otherwise).
+    Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. The Qwen Image 2.1
+    families always use qwen_image_21.json, where the toggle is a node input.
+    ``initial_conditioning`` is the conditioning that replaces the prompt for
+    the first timestep slice of that workflow (ignored otherwise).
     """
-    if variability:
+    if family in QWEN21_FAMILIES:
+        # Both modes share qwen_image_21.json: the toggle is a node input.
+        workflow = load_qwen21_workflow()
+        wf, meta = build_qwen21_workflow(
+            workflow,
+            family=family,
+            variability=variability,
+            prompt=prompt,
+            aspect_ratio=aspect_ratio,
+            megapixel=megapixel,
+            steps=steps,
+            seed=seed,
+            lora_config=lora_config,
+            model=model,
+            initial_conditioning=initial_conditioning,
+        )
+    elif variability:
         workflow = load_variability_workflow(family)
         wf, meta = build_variability_workflow(
             workflow,

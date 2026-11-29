@@ -10,17 +10,21 @@ from tools.generate import (
     FAMILY_OPTIONS,
     MAX_STEPS,
     MODEL_CONFIGS,
+    QWEN21_FAMILIES,
     RANDOM_NOISE_SEED_MAX,
     VARIABILITY_CONFIGS,
     VARIABILITY_FAMILY,
     VARIABILITY_FAMILIES,
     VARIABILITY_WORKFLOW_FILES,
+    build_qwen21_workflow,
     build_variability_workflow,
     build_workflow,
+    load_qwen21_workflow,
     load_variability_workflow,
     load_workflow,
     normalize_aspect_ratio,
     resolve_flux2_variability_workflow,
+    resolve_qwen21_workflow,
     resolve_variability_workflow,
     resolve_workflow,
     GenerateError,
@@ -407,7 +411,9 @@ def test_flux2_variability_deep_copy_not_mutating_source(fvwf):
 
 
 def test_variability_family_configs_cover_supported_families():
-    assert set(VARIABILITY_CONFIGS) == {"zimage", "krea2", "flux2"}
+    assert set(VARIABILITY_CONFIGS) == {
+        "zimage", "krea2", "flux2", "qwen21", "qwen21_omni"
+    }
     assert set(VARIABILITY_FAMILIES) == set(VARIABILITY_CONFIGS)
     assert VARIABILITY_FAMILY in VARIABILITY_CONFIGS
 
@@ -438,11 +444,19 @@ def test_family_default_steps():
         "zimage": 9,
         "krea2": 8,
         "flux2": 6,
+        "qwen21": 8,
+        "qwen21_omni": 8,
     }
     assert {f: VARIABILITY_CONFIGS[f]["steps"] for f in VARIABILITY_CONFIGS} == {
         "zimage": 10,
         "krea2": 9,
         "flux2": 7,
+        "qwen21": 9,
+        "qwen21_omni": 9,
+    }
+    # fixed_steps marks the families whose sigma schedule pins the count
+    assert {f for f in MODEL_CONFIGS if MODEL_CONFIGS[f]["fixed_steps"]} == {
+        "qwen21", "qwen21_omni"
     }
 
 
@@ -522,3 +536,218 @@ def test_variability_krea2_not_mutating_source(vwf):
     assert vwf["89"]["inputs"]["clip_name"] == "qwen3_4b_instruct_2507_mxfp8.safetensors"
     assert built["90:93"]["inputs"]["value"] == 0.112
     assert built["89"]["inputs"]["clip_name"] == "qwen3_vl_4b_instruct_mxfp8.safetensors"
+
+
+# --------------------------------------------------------------------------- #
+# Qwen Image 2.1 / Chatrlabs Omni (qwen_image_21.json) — one graph for both
+# modes; the sigma schedule pins the step count.
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def qwf():
+    return load_qwen21_workflow()
+
+
+def test_qwen21_resolve_titles(qwf):
+    nodes = resolve_qwen21_workflow(qwf)
+    for t in [
+        "Load CLIP",
+        "Load VAE",
+        "Qwen Image 2.1 Model",
+        "Chatrlabs Omni Model",
+        "Custom Combo",
+        "Aspect ratio",
+        "Flux Resolution Calc",
+        "Prompt",
+        "Initial conditioning",
+        "ConditioningTimestepThreshold",
+        "Power Lora Loader (rgthree)",
+        "Base steps",
+        "Increase randomness",
+        "RandomNoise",
+        "Random Preview Image",
+    ]:
+        assert t in nodes, f"missing node {t}"
+
+
+def test_qwen21_family_configs():
+    assert set(QWEN21_FAMILIES) == {"qwen21", "qwen21_omni"}
+    for family in QWEN21_FAMILIES:
+        cfg = FAMILY_CONFIGS[family]
+        assert cfg["clip_type"] == "qwen_image"
+        assert cfg["text_encoder"] == "qwen3_vl_8b_nvfp4.safetensors"
+        assert cfg["vae"] == "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
+        # The step count is pinned: 8 standard, 9 with variability, and the
+        # graph derives the second one (Base steps + 1) from the first.
+        assert cfg["standard"]["steps"] == 8
+        assert cfg["standard"]["fixed_steps"] is True
+        assert cfg["variability"]["steps"] == cfg["standard"]["steps"] + 1
+        assert cfg["variability"]["divisible_by"] == cfg["standard"]["vae_scale_factor"]
+    # Qwen Image 2.1 is the default base model of the pair (combo index 0).
+    assert FAMILY_CONFIGS["qwen21"]["combo_index"] == 0
+    assert FAMILY_CONFIGS["qwen21_omni"]["combo_index"] == 1
+
+
+def test_qwen21_build_standard(qwf):
+    built, meta = build_qwen21_workflow(qwf, family="qwen21", prompt="hello", seed=5)
+    assert meta["variability"] is False
+    assert meta["steps"] == 8
+    assert meta["fixed_steps"] is True
+    assert meta["workflow"] == "qwen_image_21.json"
+    assert meta["model"] == "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Custom Combo"]["inputs"]["index"] == 0
+    assert nodes["Custom Combo"]["inputs"]["choice"] == "Qwen Image 2.1"
+    assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == meta["model"]
+    # The other branch keeps its own checkpoint: the override never leaks.
+    assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == (
+        "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+    )
+    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_8b_nvfp4.safetensors"
+    assert nodes["Load CLIP"]["inputs"]["type"] == "qwen_image"
+    assert nodes["Prompt"]["inputs"]["value"] == "hello"
+    assert nodes["Base steps"]["inputs"]["int"] == 8
+    assert nodes["Increase randomness"]["inputs"]["value"] is False
+    assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 5
+    assert nodes["ConditioningTimestepThreshold"]["inputs"]["value"] == 0.11
+    assert nodes["Flux Resolution Calc"]["inputs"]["megapixel"] == "1.0"
+    assert nodes["Flux Resolution Calc"]["inputs"]["divisible_by"] == "16"
+    assert nodes["Aspect ratio"]["inputs"]["string_a"] == "2"
+    assert nodes["Aspect ratio"]["inputs"]["string_b"] == "3"
+
+
+def test_qwen21_omni_branch(qwf):
+    built, meta = build_qwen21_workflow(qwf, family="qwen21_omni", prompt="hi", seed=1)
+    assert meta["model"] == "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+    assert meta["branch"] == "Chatrlabs Omni Model"
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Custom Combo"]["inputs"]["index"] == 1
+    assert nodes["Custom Combo"]["inputs"]["choice"] == "Uncensored Omni"
+    assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == (
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    )
+    # The Omni turbo LoRA stays wired on its branch.
+    assert built["647:539"]["inputs"]["lora_name"] == (
+        "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors"
+    )
+
+
+@pytest.mark.parametrize("family", QWEN21_FAMILIES)
+def test_qwen21_variability(qwf, family):
+    built, meta = build_qwen21_workflow(
+        qwf, family=family, variability=True, prompt="hi", seed=9
+    )
+    assert meta["variability"] is True
+    assert meta["steps"] == 9
+    nodes = resolve_qwen21_workflow(built)
+    # The toggle is a node input, and Base steps stays at the STANDARD count:
+    # the graph's mathInt derives the variability count (base + 1).
+    assert nodes["Increase randomness"]["inputs"]["value"] is True
+    assert nodes["Base steps"]["inputs"]["int"] == 8
+    assert built["605:651"]["inputs"]["b"] == 1
+    assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 9
+
+
+def test_qwen21_steps_parameter_is_ignored(qwf):
+    """The sigma schedule pins the count, so the UI value is discarded."""
+    built, meta = build_qwen21_workflow(qwf, family="qwen21", prompt="hi", steps=23)
+    assert meta["steps"] == 8
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Base steps"]["inputs"]["int"] == 8
+    built, meta = build_qwen21_workflow(
+        qwf, family="qwen21", variability=True, prompt="hi", steps=23
+    )
+    assert meta["steps"] == 9
+    assert resolve_qwen21_workflow(built)["Base steps"]["inputs"]["int"] == 8
+
+
+def test_qwen21_model_override_targets_active_branch(qwf):
+    built, meta = build_qwen21_workflow(
+        qwf, family="qwen21_omni", prompt="hi", model="custom-mxfp8.safetensors"
+    )
+    assert meta["model"] == "custom-mxfp8.safetensors"
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == "custom-mxfp8.safetensors"
+    assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == (
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    )
+
+
+def test_qwen21_conditioning_and_loras(qwf):
+    built, _ = build_qwen21_workflow(
+        qwf,
+        family="qwen21",
+        variability=True,
+        prompt="hello",
+        initial_conditioning="  blurry  ",
+        lora_config='[{"name": "qwen21/style.safetensors", "strength": 0.6}]',
+    )
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Initial conditioning"]["inputs"]["text"] == "blurry"
+    slot = nodes["Power Lora Loader (rgthree)"]["inputs"]["lora_1"]
+    assert slot["lora"] == "qwen21/style.safetensors"
+    assert slot["strength"] == 0.6
+    assert slot["on"] is True
+
+
+def test_qwen21_aspect_ratio_and_megapixel(qwf):
+    built, meta = build_qwen21_workflow(
+        qwf, family="qwen21", prompt="hi", aspect_ratio="16:9", megapixel=2.0
+    )
+    assert (meta["reduced_w"], meta["reduced_h"]) == (16, 9)
+    nodes = resolve_qwen21_workflow(built)
+    assert nodes["Aspect ratio"]["inputs"]["string_a"] == "16"
+    assert nodes["Aspect ratio"]["inputs"]["string_b"] == "9"
+    assert nodes["Flux Resolution Calc"]["inputs"]["megapixel"] == "2.0"
+    # custom_ratio must stay on: the label alone would ignore the W:H link.
+    assert nodes["Flux Resolution Calc"]["inputs"]["custom_ratio"] is True
+
+
+def test_qwen21_validation(qwf):
+    # qwen21 is the builder default, so no family = the default base model
+    built, meta = build_qwen21_workflow(qwf, prompt="hi")
+    assert meta["family"] == "qwen21"
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(qwf, family="zimage", prompt="hi")
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(qwf, family="qwen21", prompt="   ")
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(qwf, family="qwen21", prompt="hi", megapixel=5.0)
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(qwf, family="qwen21", prompt="hi", aspect_ratio="bogus")
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(qwf, family="qwen21", prompt="hi", model="../evil.json")
+
+
+def test_qwen21_standard_builder_rejects_qwen_families(qwf):
+    from tools.generate import build_workflow
+
+    for family in QWEN21_FAMILIES:
+        with pytest.raises(GenerateError, match="qwen_image_21.json"):
+            build_workflow(qwf, family=family, prompt="hi")
+
+
+def test_qwen21_variability_builder_dispatches(qwf):
+    """build_variability_workflow must route the Qwen families to its builder."""
+    built, meta = build_variability_workflow(
+        load_variability_workflow("qwen21"), family="qwen21", prompt="hi", seed=3
+    )
+    assert meta["variability"] is True
+    assert meta["steps"] == 9
+    assert meta["workflow"] == "qwen_image_21.json"
+    assert meta["seed"] == 3
+    assert resolve_qwen21_workflow(built)["RandomNoise"]["inputs"]["noise_seed"] == 3
+
+
+def test_qwen21_deep_copy_not_mutating_source(qwf):
+    built, _ = build_qwen21_workflow(
+        qwf, family="qwen21_omni", variability=True, prompt="hi", seed=7
+    )
+    assert qwf["647:645"]["inputs"]["index"] == 0
+    assert qwf["647:645"]["inputs"]["choice"] == "Qwen Image 2.1"
+    assert qwf["509"]["inputs"]["noise_seed"] == 0
+    assert qwf["593"]["inputs"]["value"] is False
+    assert qwf["605:652"]["inputs"]["int"] == 8
+    assert built["647:645"]["inputs"]["index"] == 1
+    assert built["647:645"]["inputs"]["choice"] == "Uncensored Omni"
+    assert built["509"]["inputs"]["noise_seed"] == 7
+    assert built["593"]["inputs"]["value"] is True
