@@ -23,11 +23,8 @@ function generateImage() {
   // Advanced modal (⚙️): LoRA config + optional model override
   const adv = (window.advancedValues && window.advancedValues.generate) || {};
   const loraConfig = adv.lora || '[]';
-  // Checkpoint of the family, chosen in ⚙️ ("Model"); '' lets the backend use
-  // the family default. A value left over from another family is dropped here
-  // so the API never receives a checkpoint it cannot run.
-  const baseModels = baseModelsFor(family);
-  const baseModel = baseModels.includes(adv.base_model || '') ? adv.base_model : '';
+  // Checkpoint of the family, chosen in ⚙️ ("Model").
+  const baseModel = baseModelForRequest(adv, family);
   // "Increase randomness" only applies to the families whose workflow can be
   // split into two stages (VARIABILITY_FAMILIES, from FAMILY_DEFAULTS).
   const variability = !!adv.variability && VARIABILITY_FAMILIES.includes(family);
@@ -189,18 +186,14 @@ function onModelFamilyChange() {
   recalcResolution();
 }
 
-// ── Base models (checkpoints) of a family ──
+// ── Checkpoint of the family (⚙️ "Model") ──
 // A family may group several checkpoints that share the text encoder, VAE and
 // technique (Qwen Image 2.1: the turbo checkpoint and Uncensored Omni). The
-// choice lives in the ⚙️ advanced modal, so these helpers are shared with
-// modal.js (which builds the field and the options).
-function baseModelsFor(family) {
-  return (FAMILY_DEFAULTS[family] || {}).baseModels || [];
-}
-
-function defaultBaseModelFor(family) {
-  const defaults = FAMILY_DEFAULTS[family] || {};
-  return defaults.defaultBaseModel || (defaults.baseModels || [])[0] || '';
+// list is served by the backend (family config ∩ what ComfyUI has installed).
+// The choice is only honoured for the family it was made for: a file left over
+// from another family must never reach the API (which would reject it).
+function baseModelForRequest(adv, family) {
+  return (adv && adv.base_family === family) ? (adv.base_model || '') : '';
 }
 
 // Steps default for the active family, taking the variability workflow's own

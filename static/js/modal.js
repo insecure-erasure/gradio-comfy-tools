@@ -86,15 +86,11 @@ function videoFields() {
 function generateFields() {
   const family = toolbarValues.genFamily;
   const baseModels = typeof baseModelsFor === 'function' ? baseModelsFor(family) : [];
-  // MODEL: only the checkpoints of the family selected in the toolbar, by
-  // NAME (not by file). The backend maps the name to its file and, for the
-  // Qwen graph, to the Custom Combo index that swaps UNET + sigma source.
+  // MODEL: the family's checkpoints that are actually INSTALLED on the server
+  // (fetched, see fillFamilyModelSelect). For Qwen the chosen file also picks
+  // the graph's Custom Combo branch (UNET + sigma source) server-side.
   const fields = [
-    {
-      label: 'Model', type: 'select', key: 'base_model',
-      options: baseModels,
-      default: defaultBaseModelFor(family),
-    },
+    { label: 'Model', type: 'select', key: 'base_model', familyModels: true },
     { label: 'LoRA config', type: 'lora', path: 'main' },
   ];
   if (VARIABILITY_FAMILIES.includes(toolbarValues.genFamily)) {
@@ -132,6 +128,16 @@ function flattenFields(fields) {
 // carries data-key (used for prefill and save); generate/edit fields keep
 // the label-based fallback (no data-key) for backward compatibility.
 function renderField(f) {
+  if (f.type === 'select' && f.familyModels) {
+    // "Model": the checkpoints of the family picked in the toolbar. The list is
+    // fetched from /api/diffusion-models?family=... (the family's declared
+    // files ∩ what ComfyUI has installed), so the markup starts empty and is
+    // filled by fillFamilyModelSelect().
+    return `<div class="field field-row-label" data-key="${f.key || ''}"><label>${f.label}</label>`
+      + `<select class="modal-model-select" data-key="${f.key || ''}" data-family-models="1" disabled>`
+      + `<option value="">…</option></select>`
+      + `</div>`;
+  }
   if (f.type === 'select') {
     // Model/diffusion dropdown, populated from ComfyUI /models/diffusion_models
     // — or, when the field carries `options`, from that static list (a family's
@@ -267,6 +273,14 @@ function openModal(tab) {
   if (loraNames.length === 0) fetchLoras().then(() => {
     loraFields.forEach(f => renderModalLoraRows(f.path || 'main'));
   });
+  // Generate: the "Model" select lists the family's installed checkpoints
+  // (cached per family; toolbars switch families, so re-check each open).
+  if (tab === 'generate') {
+    const family = toolbarValues.genFamily;
+    const saved = (store.base_family === family) ? (store.base_model || '') : '';
+    if (familyModelsCache[family]) fillFamilyModelSelect(family, saved);
+    else fetchFamilyModels(family).then(() => fillFamilyModelSelect(family, saved));
+  }
   // Load diffusion models for the dropdowns (cached)
   if (diffusionModels.length === 0) fetchDiffusionModels();
 
@@ -357,9 +371,20 @@ function saveAdvanced() {
     });
   }
 
-  // The Generate tab pins the checkpoint by name now: the old free-form file
-  // override is gone, so do not keep carrying it around.
-  if (currentModalTab === 'generate') delete mapped.model;
+  if (currentModalTab === 'generate') {
+    // The checkpoint is meaningful only together with its family: store both so
+    // a pick made for another family is never sent (generateImage checks it).
+    const sel = document.querySelector('#modalBody select[data-family-models="1"]');
+    if (sel && !sel.disabled && sel.value) {
+      mapped.base_model = sel.value;
+      mapped.base_family = toolbarValues.genFamily;
+    } else {
+      delete mapped.base_model;
+      delete mapped.base_family;
+    }
+    // The old free-form file override is gone from this tab.
+    delete mapped.model;
+  }
   window.advancedValues[currentModalTab] = mapped;
   // Generate: the variability toggle changes the effective step budget and
   // resolution rounding, so refresh those derived fields when it flips.
@@ -431,6 +456,48 @@ function fetchDiffusionModels() {
       });
     })
     .catch(e => { diffusionModels = []; diffusionLoaded = true; window.diffusionLoaded = true; showToast('❌ Could not load diffusion models: ' + e.message); });
+}
+
+// Checkpoints per family: {models, default, missing} from the backend, which
+// filters the family's DECLARED files by what ComfyUI actually has (exact
+// filename membership — never a pattern match).
+let familyModelsCache = {};
+
+function fetchFamilyModels(family) {
+  return fetch(`/api/diffusion-models?family=${encodeURIComponent(family)}`)
+    .then(r => {
+      if (!r.ok) return r.json().then(j => { throw new Error(j.detail || 'HTTP ' + r.status); });
+      return r.json();
+    })
+    .then(j => { familyModelsCache[family] = j; return j; })
+    .catch(e => {
+      familyModelsCache[family] = { models: [], default: '', missing: [], error: e.message };
+      showToast('❌ Could not load the models of ' + family + ': ' + e.message);
+      return familyModelsCache[family];
+    });
+}
+
+// Fill the ⚙️ "Model" select of the Generate tab. `saved` is the previously
+// chosen file; when it is not installed (or belongs to another family) the
+// family default wins.
+function fillFamilyModelSelect(family, saved) {
+  const sel = document.querySelector('#modalBody select[data-family-models="1"]');
+  if (!sel) return;
+  const data = familyModelsCache[family] || {};
+  const models = data.models || [];
+  if (!models.length) {
+    sel.innerHTML = '<option value="">⚠ no ' + esc(family) + ' model installed</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.innerHTML = models.map(f => `<option value="${esc(f)}">${esc(f)}</option>`).join('');
+  sel.disabled = false;
+  const want = models.includes(saved || '') ? saved
+    : (models.includes(data.default) ? data.default : models[0]);
+  sel.value = want;
+  if ((data.missing || []).length) {
+    showToast('⚠ Not installed on ComfyUI: ' + data.missing.join(', '));
+  }
 }
 
 function parseLoraJson(json) {

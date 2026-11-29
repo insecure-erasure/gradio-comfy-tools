@@ -19,6 +19,8 @@ from tools.generate import (
     VARIABILITY_FAMILIES,
     VARIABILITY_WORKFLOW_FILES,
     build_qwen21_workflow,
+    family_model_files,
+    installed_family_models,
     build_variability_workflow,
     build_workflow,
     load_qwen21_workflow,
@@ -610,6 +612,47 @@ def test_family_base_models_are_well_formed():
             seen[entry["file"]] = family
             # The combo fields travel together (qwen_image_21 only).
             assert ("combo_index" in entry) == ("combo_choice" in entry)
+
+
+def test_family_model_files_are_the_declared_checkpoints():
+    assert family_model_files("qwen21") == [
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+        "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+    ]
+    assert family_model_files("zimage") == ["zImageTurbo-mxfp8.safetensors"]
+    with pytest.raises(GenerateError):
+        family_model_files("nope")
+
+
+def test_installed_family_models_is_exact_membership():
+    """Only declared files count: no pattern/prefix guessing."""
+    available = [
+        "zImageTurbo-mxfp8.safetensors",
+        "zImageTurbo-mxfp8-v2.safetensors",       # looks similar, is NOT it
+        "krea2_turbo_mixed_nvfp4.safetensors",
+        "flux-2-klein-9b-nvfp4.safetensors",
+        "flux3_image_klein_sd_MXFP8.safetensors",  # another family entirely
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+        "kromoss_mxfp8_simple.safetensors",
+    ]
+    z = installed_family_models("zimage", available)
+    assert z == {
+        "models": ["zImageTurbo-mxfp8.safetensors"],
+        "default": "zImageTurbo-mxfp8.safetensors",
+        "missing": [],
+    }
+    q = installed_family_models("qwen21", available)
+    assert q["models"] == ["qwen_image_2.1_turbo_mxfp8_simple.safetensors"]
+    # Declared but not installed -> reported, not silently substituted.
+    assert q["missing"] == ["qwen-image-2.1-step90000-MXFP8-simple.safetensors"]
+    assert q["default"] == "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    assert installed_family_models("krea2", []) == {
+        "models": [],
+        "default": "krea2_turbo_mixed_nvfp4.safetensors",
+        "missing": ["krea2_turbo_mixed_nvfp4.safetensors"],
+    }
+    with pytest.raises(GenerateError):
+        installed_family_models("nope", available)
 
 
 def test_resolve_base_model_by_name_file_and_default():

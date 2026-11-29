@@ -105,49 +105,71 @@ test('a locked stepper ignores the +/- buttons', () => {
   assert.strictEqual(input.value, '8');
 });
 
-// ── ⚙️ "Model": the checkpoints of the selected family ────────────────────
+// ── ⚙️ "Model": the family's installed checkpoints ────────────────────────
 
-test('the Model field lists only the checkpoints of the active family', () => {
-  for (const [family, models] of [
-    ['krea2', ['Krea 2']],
-    ['flux2', ['FLUX.2 Klein']],
-    ['zimage', ['Z-Image Turbo']],
-    ['qwen21', ['Qwen Image 2.1', 'Uncensored Omni']],
-  ]) {
-    toolbarValues.genFamily = family;
-    const field = generateFields()[0];
-    assert.strictEqual(field.label, 'Model', family);
-    assert.strictEqual(field.key, 'base_model', family);
-    assert.deepStrictEqual(field.options, models, family);
-    assert.strictEqual(field.default, models[0], family);
-    assert.strictEqual(field.type, 'select', family);
-  }
+test('the Model field is a fetched list, not a hardcoded one', () => {
+  toolbarValues.genFamily = 'qwen21';
+  const field = generateFields()[0];
+  assert.strictEqual(field.label, 'Model');
+  assert.strictEqual(field.key, 'base_model');
+  assert.strictEqual(field.type, 'select');
+  assert.strictEqual(field.familyModels, true);
+  // No hardcoded options/default: the backend serves the installed files.
+  assert.strictEqual(field.options, undefined);
+  assert.strictEqual(field.default, undefined);
 });
 
-test('the Model options are names, not files', () => {
+test('the Model select starts empty and disabled until the list arrives', () => {
   toolbarValues.genFamily = 'qwen21';
   const html = renderField(generateFields()[0]);
+  assert.ok(html.includes('data-family-models="1"'));
+  assert.ok(html.includes('disabled'));
   assert.ok(!html.includes('.safetensors'));
-  // No "— default —" escape hatch: the family default is pre-selected.
-  assert.ok(!html.includes('— default —'));
-  assert.ok(html.includes('<option value="Qwen Image 2.1" selected>'));
-  assert.ok(html.includes('<option value="Uncensored Omni">'));
 });
 
-test('the helpers mirror the family config', () => {
-  assert.deepStrictEqual(baseModelsFor('qwen21'), ['Qwen Image 2.1', 'Uncensored Omni']);
-  assert.deepStrictEqual(baseModelsFor('zimage'), ['Z-Image Turbo']);
-  assert.strictEqual(defaultBaseModelFor('qwen21'), 'Qwen Image 2.1');
-  assert.strictEqual(defaultBaseModelFor('zimage'), 'Z-Image Turbo');
-  assert.deepStrictEqual(baseModelsFor('nope'), []);
+test('the family list fills the select with the installed files', () => {
+  familyModelsCache.qwen21 = {
+    models: [
+      'qwen_image_2.1_turbo_mxfp8_simple.safetensors',
+      'qwen-image-2.1-step90000-MXFP8-simple.safetensors',
+    ],
+    default: 'qwen_image_2.1_turbo_mxfp8_simple.safetensors',
+    missing: [],
+  };
+  const sel = new FakeEl();
+  const saved = global.document.querySelector;
+  global.document.querySelector = () => sel;
+  fillFamilyModelSelect('qwen21', '');
+  assert.strictEqual(sel.disabled, false);
+  assert.ok(sel.innerHTML.includes('qwen-image-2.1-step90000-MXFP8-simple.safetensors'));
+  assert.strictEqual(sel.value, 'qwen_image_2.1_turbo_mxfp8_simple.safetensors');
+  // A saved value wins over the default...
+  fillFamilyModelSelect('qwen21', 'qwen-image-2.1-step90000-MXFP8-simple.safetensors');
+  assert.strictEqual(sel.value, 'qwen-image-2.1-step90000-MXFP8-simple.safetensors');
+  // ...but a file that is not installed falls back to the default.
+  fillFamilyModelSelect('qwen21', 'something-else.safetensors');
+  assert.strictEqual(sel.value, 'qwen_image_2.1_turbo_mxfp8_simple.safetensors');
+  global.document.querySelector = saved;
 });
 
-test('a checkpoint from another family is never sent to the API', () => {
-  // generateImage() drops a base_model that does not belong to the family:
-  // the same membership test the backend applies.
-  const picked = 'Uncensored Omni';
-  assert.ok(baseModelsFor('qwen21').includes(picked));
-  assert.ok(!baseModelsFor('krea2').includes(picked));
+test('an empty list disables the select instead of offering nothing', () => {
+  familyModelsCache.krea2 = { models: [], default: '', missing: ['krea2.safetensors'] };
+  const sel = new FakeEl();
+  const saved = global.document.querySelector;
+  global.document.querySelector = () => sel;
+  fillFamilyModelSelect('krea2', '');
+  assert.strictEqual(sel.disabled, true);
+  assert.ok(sel.innerHTML.includes('no krea2 model installed'));
+  global.document.querySelector = saved;
+});
+
+test('the checkpoint travels with its family', () => {
+  // Chosen for qwen21 -> sent only when qwen21 is still the active family.
+  const adv = { base_model: 'qwen-image-2.1-step90000-MXFP8-simple.safetensors', base_family: 'qwen21' };
+  assert.strictEqual(baseModelForRequest(adv, 'qwen21'), adv.base_model);
+  assert.strictEqual(baseModelForRequest(adv, 'krea2'), '');
+  assert.strictEqual(baseModelForRequest({}, 'qwen21'), '');
+  assert.strictEqual(baseModelForRequest(null, 'qwen21'), '');
 });
 
 let failed = 0;

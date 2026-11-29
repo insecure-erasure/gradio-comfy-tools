@@ -271,6 +271,35 @@ def resolve_base_model(family: str, base_model: str = "") -> tuple[str, dict[str
     )
 
 
+def family_model_files(family: str) -> list[str]:
+    """The exact model files that belong to ``family`` (config order)."""
+    try:
+        models = FAMILY_CONFIGS[family]["base_models"]
+    except KeyError:
+        raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}") from None
+    return [entry["file"] for entry in models.values()]
+
+
+def installed_family_models(family: str, available: list[str]) -> dict[str, Any]:
+    """Split the family's checkpoints by whether the server actually has them.
+
+    Membership is an EXACT filename match against
+    ``FAMILY_CONFIGS[family]["base_models"]`` — no pattern/prefix guessing, so
+    a file never lands in a family just because its name looks similar.
+    """
+    try:
+        cfg = FAMILY_CONFIGS[family]
+    except KeyError:
+        raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}") from None
+    declared = family_model_files(family)
+    have = set(available)
+    return {
+        "models": [f for f in declared if f in have],
+        "default": cfg["base_models"][cfg["default_base_model"]]["file"],
+        "missing": [f for f in declared if f not in have],
+    }
+
+
 def load_variability_workflow(family: str = VARIABILITY_FAMILY) -> dict[str, dict]:
     """Load the high-variability workflow for ``family``."""
     try:

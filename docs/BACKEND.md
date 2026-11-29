@@ -210,7 +210,7 @@ Precedence: `UI control / global setting  >  workflow default`
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model family dropdown (Krea 2 / FLUX.2 Klein / Z-Image Turbo / Qwen Image 2.1) | `family` (zimage / krea2 / flux2 / qwen21) | `Load CLIP`, `Load VAE` (from the family config) |
-| Modal: **Model** — only the checkpoints of the selected family | `base_model` (name of one of its `base_models`; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
+| Modal: **Model** — the family's checkpoints that are installed on ComfyUI | `base_model` (exact filename; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
@@ -234,10 +234,18 @@ one used when the request does not pick any. `resolve_base_model()` accepts
 the display name or the file and rejects a file from another family, so a
 checkpoint can never be injected into a workflow that cannot run it. The
 derived views: `FAMILY_BASE_MODELS`, `DEFAULT_BASE_MODELS` and
-`MODEL_CONFIGS["model"]` (the default checkpoint of each family). The UI
-picks the family in the toolbar and then one of its checkpoints in the ⚙️
-"Model" dropdown (names only, no file list); `model` (a raw file) remains an
-API/CLI escape hatch that the GUI no longer sends for Generate.
+`MODEL_CONFIGS["model"]` (the default checkpoint of each family).
+
+**Exact membership, no name guessing.** `family_model_files(family)` is the
+declared list and `installed_family_models(family, available)` intersects it
+with what ComfyUI reports (`GET {COMFYUI_BASE_URL}/models/diffusion_models`),
+returning `{models, default, missing}` — a file only belongs to a family if its
+filename is declared for it, so `zImageTurbo-mxfp8-v2` or `flux3_*` never leak
+into another family. `GET /api/diffusion-models?family=<family>` exposes it
+and is what fills the Generate ⚙️ "Model" dropdown; `missing` lists declared
+files that are not installed, so the UI can warn instead of silently falling
+back. The Generate tab sends `base_model` (exact file) together with its
+`family`; `model` (a raw file) stays an API/CLI escape hatch.
 
 | Family | Checkpoints (`base_models`) | Text encoder | VAE | vae_scale | cfg | steps | sampler | scheduler |
 |---|---|---|---|---|---|---|---|---|
@@ -337,7 +345,7 @@ to avoid that padding.
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model dropdown | `family` (qwen21) | `Load CLIP` / `Load VAE` |
-| Modal: **Model** (`Qwen Image 2.1` / `Uncensored Omni`) | `base_model` (name; a file is also accepted by the API) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
+| Modal: **Model** (`qwen_image_2.1_turbo_mxfp8_simple.safetensors` / `qwen-image-2.1-step90000-MXFP8-simple.safetensors`) | `base_model` (exact filename) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
 | Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |

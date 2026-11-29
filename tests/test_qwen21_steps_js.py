@@ -1,12 +1,11 @@
 """Generate tab: locked steps + the ⚙️ "Model" list of the selected family.
 
 The toolbar dropdown picks the FAMILY; the advanced modal's "Model" dropdown
-lists only that family's checkpoints (by name, not by file), which is what
-drives the Qwen graph's Custom Combo. Covers the node unit tests of
-`syncVariabilitySteps()` / `generateFields()` plus the static contract: the
-frontend `FAMILY_DEFAULTS` mirrors the backend `FAMILY_CONFIGS`, the lock is
-re-asserted on load, and the chosen checkpoint reaches the API as
-`base_model`.
+lists only that family's checkpoints, fetched from the backend (family config
+∩ what ComfyUI has installed, exact filenames). Covers the node unit tests of
+`syncVariabilitySteps()` / `generateFields()` / `fillFamilyModelSelect()` plus
+the static contract: same families in both mirrors, the lock re-asserted on
+load, and the chosen file reaching the API as `base_model` with its family.
 """
 
 from __future__ import annotations
@@ -18,7 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from tools.generate import DEFAULT_BASE_MODELS, FAMILY_BASE_MODELS, FAMILY_CONFIGS
+from tools.generate import FAMILY_CONFIGS
 
 ROOT = Path(__file__).resolve().parent.parent
 NODE_TEST = ROOT / "tests" / "js" / "qwen21_steps_test.js"
@@ -36,33 +35,19 @@ def test_qwen21_steps_unit_tests():
     assert proc.returncode == 0, "\n" + proc.stdout + proc.stderr
 
 
-def _family_defaults(state: str) -> dict[str, dict]:
-    """Parse the frontend mirror into {family: {baseModels, defaultBaseModel}}."""
+def _family_defaults_keys(state: str) -> list[str]:
     block = state.split("const FAMILY_DEFAULTS = {", 1)[1].split("\n};", 1)[0]
-    out: dict[str, dict] = {}
     # Entries are `key: {` at two-space indentation (nested objects are deeper).
-    for match in re.finditer(r"^  (\w+):\s*\{", block, re.M):
-        rest = block[match.end():]
-        end = re.search(r"^  \},", rest, re.M)
-        stanza = rest[: end.start() if end else len(rest)]
-        models = re.search(r"baseModels:\s*\[(.*?)\]", stanza, re.S).group(1)
-        default = re.search(r"defaultBaseModel:\s*'([^']+)'", stanza).group(1)
-        out[match.group(1)] = {
-            "baseModels": re.findall(r"'([^']+)'", models),
-            "defaultBaseModel": default,
-        }
-    return out
+    return re.findall(r"^  (\w+):\s*\{", block, re.M)
 
 
 def test_family_defaults_mirror_the_backend():
     state = _read("static", "js", "state.js")
-    mirror = _family_defaults(state)
-    # Same families, same checkpoints, same default in both mirrors (the UI
-    # keeps its own order: Krea 2 first, the app default).
-    assert set(mirror) == set(FAMILY_CONFIGS)
-    for family, defaults in mirror.items():
-        assert defaults["baseModels"] == FAMILY_BASE_MODELS[family], family
-        assert defaults["defaultBaseModel"] == DEFAULT_BASE_MODELS[family], family
+    # Same families in both mirrors (the UI keeps its own order: Krea 2 first,
+    # the app default). The checkpoints are NOT mirrored: they come from the
+    # API, which owns the family/base-model definition.
+    assert set(_family_defaults_keys(state)) == set(FAMILY_CONFIGS)
+    assert "baseModels" not in state
     # The toolbars are built from this object (one entry per family).
     assert "Object.entries(FAMILY_DEFAULTS)" in _read("static", "js", "tabs.js")
 
@@ -88,17 +73,16 @@ def test_stepper_is_locked_and_reasserted_after_restore():
 
 def test_model_choice_lives_in_the_advanced_modal():
     modal = _read("static", "js", "modal.js")
-    # The Generate field is the family's checkpoint list, saved as base_model.
-    assert "label: 'Model', type: 'select', key: 'base_model'" in modal
-    assert "options: baseModels," in modal
-    assert "default: defaultBaseModelFor(family)," in modal
-    assert "mapped[f.key] = values[f.key] || '';" in modal
-    # A static option list is rendered instead of the diffusion-model files.
-    assert "if (f.options) {" in modal
+    # The Generate field is the family's installed checkpoints, fetched.
+    assert "label: 'Model', type: 'select', key: 'base_model', familyModels: true" in modal
+    assert "/api/diffusion-models?family=" in modal
+    assert "function fillFamilyModelSelect(" in modal
+    # The pick is stored with its family so it can be validated client-side.
+    assert "mapped.base_family = toolbarValues.genFamily;" in modal
     # The free-form filename override is gone from the Generate tab.
     assert "label: 'Model name'" not in modal.split("edit:", 1)[0]
     generate = _read("static", "js", "generate.js")
-    assert "baseModels.includes(adv.base_model || '')" in generate
+    assert "baseModelForRequest(adv, family)" in generate
     assert "base_model: baseModel" in generate
     assert "adv.model" not in generate
     # The toolbar keeps ONE dropdown, and it lists families.
@@ -107,3 +91,4 @@ def test_model_choice_lives_in_the_advanced_modal():
     assert tabs.count("<select id=\"gen") == 1
     server = _read("server.py")
     assert 'base_model=str(body.get("base_model", ""))' in server
+    assert "installed_family_models(family, models)" in server

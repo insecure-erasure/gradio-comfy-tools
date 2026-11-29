@@ -1993,3 +1993,39 @@ def test_api_face_swap_handler_records_face_preview(client, tmp_config, monkeypa
     finally:
         with server._jobs_lock:
             server._jobs.clear()
+
+
+def test_api_diffusion_models_filters_by_family(client, tmp_config, monkeypatch):
+    """`?family=` returns only the declared checkpoints the server has."""
+    import comfy_client
+
+    available = [
+        "zImageTurbo-mxfp8.safetensors",
+        "zImageTurbo-mxfp8-v2.safetensors",  # similar name, not declared
+        "krea2_turbo_mixed_nvfp4.safetensors",
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+        "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+    ]
+    monkeypatch.setattr(
+        comfy_client.ComfyClient, "list_diffusion_models", lambda self: list(available)
+    )
+
+    resp = client.get("/api/diffusion-models")
+    assert resp.status_code == 200
+    assert resp.json() == {"models": available}
+
+    q = client.get("/api/diffusion-models", params={"family": "qwen21"})
+    assert q.status_code == 200
+    body = q.json()
+    assert body["models"] == [
+        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+        "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+    ]
+    assert body["default"] == "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    assert body["missing"] == []
+
+    z = client.get("/api/diffusion-models", params={"family": "zimage"})
+    assert z.json()["models"] == ["zImageTurbo-mxfp8.safetensors"]  # no -v2 leak
+
+    bad = client.get("/api/diffusion-models", params={"family": "nope"})
+    assert bad.status_code == 400

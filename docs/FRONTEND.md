@@ -212,20 +212,21 @@ options are built from that object; `tabs.js` no longer carries
 
 **Two levels, one dropdown each.** The toolbar's *Model* dropdown selects the
 **family** (Krea 2, FLUX.2 Klein, Z-Image Turbo, Qwen Image 2.1). Inside the ⚙️
-advanced modal, the **Model** field lists **only the checkpoints of that
-family** — by name, not by file: `Krea 2`, `FLUX.2 Klein`, `Z-Image Turbo`, or
-`Qwen Image 2.1` / `Uncensored Omni`. `defaultBaseModel` is pre-selected and the
-choice is persisted with the rest of `advancedValues.generate` as
-`base_model`.
+advanced modal, **Model** lists **only the checkpoints of that family that
+ComfyUI actually has installed** — real filenames, fetched from
+`/api/diffusion-models?family=<family>` (cached per family, refreshed on each
+open). The family default is pre-selected; `missing` entries (declared but not
+installed) raise a warning toast, and a family with nothing installed disables
+the select with an explicit message instead of offering a broken choice.
 
-The Generate tab no longer shows ComfyUI's diffusion-model file list, so there
-is no filename override there (Edit keeps its own *Model name* file select).
-`generateImage()` drops a `base_model` that does not belong to the active
-family (the same membership check the backend applies), so a pick remembered
-from another family can never reach the API. Switching checkpoint does not
-recalculate steps or resolution: it only changes which weights — and, for
-Qwen, which sigma source (the backend maps the name to the graph's `Custom
-Combo` index) — the workflow loads.
+The value is the exact filename, stored as `base_model` **together with
+`base_family`**, and `generateImage()` only sends it while that family is the
+active one — a pick made for another family never reaches the API. Switching
+checkpoint does not recalculate steps or resolution: it only changes which
+weights — and, for Qwen, which sigma source (the backend maps the file to the
+graph's `Custom Combo` index) — the workflow loads. The Generate tab no
+longer shows the generic diffusion-model list, so it has no free-form filename
+override (Edit keeps its own *Model name* file select).
 
 **Qwen Image 2.1 uses `fixedSteps: true`**: the workload is pinned by the
 workflow's sigma schedule (the turbo checkpoint's `ManualSigmas` list *is* the

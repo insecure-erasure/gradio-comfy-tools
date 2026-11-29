@@ -40,23 +40,14 @@ let toolbarValues = {
 // Per-family defaults for the Generate tab. Single frontend source for the
 // toolbar labels, auto steps, resolution grid and variability step budgets;
 // mirrors FAMILY_CONFIGS in tools/generate.py (keep in sync).
-// `baseModels` / `defaultBaseModel` mirror the backend's
-// FAMILY_CONFIGS[...]["base_models"]: the checkpoints that belong to the
-// family and can run its workflow. The toolbar dropdown picks the FAMILY; the
-// ⚙️ "Model" dropdown lists only that family's checkpoints.
+// The toolbar dropdown picks the FAMILY. Its checkpoints are NOT listed here:
+// they are the ones the family declares in the backend AND the server actually
+// has, fetched from /api/diffusion-models?family=<family> (exact filename
+// membership, no name guessing) to fill the ⚙️ "Model" dropdown.
 const FAMILY_DEFAULTS = {
-  krea2:  {
-    label: 'Krea 2', steps: 8, vae: 16, varSteps: 9,
-    baseModels: ['Krea 2'], defaultBaseModel: 'Krea 2',
-  },
-  flux2:  {
-    label: 'FLUX.2 Klein', steps: 6, vae: 16, varSteps: 7,
-    baseModels: ['FLUX.2 Klein'], defaultBaseModel: 'FLUX.2 Klein',
-  },
-  zimage: {
-    label: 'Z-Image Turbo', steps: 9, vae: 16, varSteps: 10,
-    baseModels: ['Z-Image Turbo'], defaultBaseModel: 'Z-Image Turbo',
-  },
+  krea2:  { label: 'Krea 2',        steps: 8,  vae: 16, varSteps: 9  },
+  flux2:  { label: 'FLUX.2 Klein',  steps: 6,  vae: 16, varSteps: 7  },
+  zimage: { label: 'Z-Image Turbo', steps: 9,  vae: 16, varSteps: 10 },
   // Qwen Image 2.1: ONE family with two checkpoints. The graph's `Custom
   // Combo` switches checkpoint AND sigma source, so the backend maps the
   // chosen name to that index (see FAMILY_CONFIGS["qwen21"]["base_models"]).
@@ -66,8 +57,6 @@ const FAMILY_DEFAULTS = {
   // it. 8 normally, 9 with "Increase randomness" (the graph derives base+1).
   qwen21: {
     label: 'Qwen Image 2.1', steps: 8, vae: 16, varSteps: 9, fixedSteps: true,
-    baseModels: ['Qwen Image 2.1', 'Uncensored Omni'],
-    defaultBaseModel: 'Qwen Image 2.1',
   },
 };
 

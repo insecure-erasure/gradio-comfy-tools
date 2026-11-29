@@ -53,7 +53,12 @@ from tools.crop import crop_image
 from tools.edit import edit_image, MODES
 from tools.extend import extend_image
 from tools.face_swap import FACE_OUTPUT_TITLE, face_swap_image
-from tools.generate import FAMILY_OPTIONS, generate_image
+from tools.generate import (
+    FAMILY_OPTIONS,
+    GenerateError,
+    generate_image,
+    installed_family_models,
+)
 from tools.upscale import upscale_image
 from tools.video import MODEL_VERSIONS, generate_video
 
@@ -759,17 +764,28 @@ def api_loras() -> dict:
 
 
 @app.get("/api/diffusion-models")
-def api_diffusion_models() -> dict:
-    """List diffusion models from ComfyUI (GET {COMFYUI_BASE_URL}/models/diffusion_models)."""
+def api_diffusion_models(family: str | None = None) -> dict:
+    """List diffusion models from ComfyUI (GET {COMFYUI_BASE_URL}/models/diffusion_models).
+
+    With ``?family=`` only that family's checkpoints are returned — the ones
+    declared in FAMILY_CONFIGS[...]["base_models"] that the server ACTUALLY
+    has (exact filename match), plus which declared files are missing. This is
+    what fills the Generate ⚙️ "Model" dropdown.
+    """
     s = _settings()
     try:
         from comfy_client import ComfyClient
 
         with ComfyClient(settings=s) as c:
             models = c.list_diffusion_models()
-        return {"models": models}
     except Exception as e:
         raise HTTPException(502, f"Could not fetch diffusion models from ComfyUI: {e}") from e
+    if family is None:
+        return {"models": models}
+    try:
+        return installed_family_models(family, models)
+    except GenerateError as e:
+        raise HTTPException(400, str(e)) from e
 
 
 # --------------------------------------------------------------------------- #
