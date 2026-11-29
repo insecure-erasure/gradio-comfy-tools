@@ -429,3 +429,54 @@ def test_restore_loras_are_family_prefixed(wf, qwf):
         for name in names:
             assert name.startswith(prefix), f"{name} is not in {prefix}"
             assert "\\" not in name, f"{name} uses a Windows separator"
+
+
+def test_both_lora_loaders_have_distinct_titles(wf, qwf):
+    """Two Power Lora Loaders per graph: resolve_node works by UNIQUE title.
+
+    The user's loader keeps the canonical title (that is what `_common.
+    apply_loras` resolves); the restore one is titled "Restore LoRA" so the
+    two can never be confused — and a duplicate would make the builder raise
+    "not unique" instead of silently writing into the wrong node.
+    """
+    for workflow, user_id, restore_id in ((wf, "234", "261"), (qwf, "492", "670")):
+        titles = [n["_meta"].get("title") for n in workflow.values()]
+        assert len(titles) == len(set(titles)), "duplicate node titles"
+        loaders = [
+            nid for nid, n in workflow.items()
+            if n["class_type"] == "Power Lora Loader (rgthree)"
+        ]
+        assert sorted(loaders) == sorted([user_id, restore_id])
+        assert workflow[user_id]["_meta"]["title"] == "Power Lora Loader (rgthree)"
+        assert workflow[restore_id]["_meta"]["title"] == "Restore LoRA"
+
+
+def test_user_loras_never_land_in_the_restore_loader(wf, qwf):
+    for workflow, user_id, restore_id, kwargs in (
+        (wf, "234", "261", {}),
+        (qwf, "492", "670", {"family": "qwen21"}),
+    ):
+        built, _ = build_workflow(
+            workflow, image="a.png", mode="restore", prompt="x",
+            lora_config='[{"name": "user.safetensors", "strength": 0.6}]',
+            **kwargs,
+        )
+        user = built[user_id]["inputs"]
+        restore = built[restore_id]["inputs"]
+        # The user's LoRA goes to slot 1 of the USER loader...
+        assert user["lora_1"] == {"on": True, "lora": "user.safetensors", "strength": 0.6}
+        # ...and no extra active slot appears there for the restore LoRA.
+        assert not any(
+            slot.get("on") and slot.get("lora", "").endswith(".safetensors")
+            and "restore" in slot.get("lora", "").lower()
+            for key, slot in user.items()
+            if key.startswith("lora_")
+        )
+        # The restore loader holds exactly one active slot: the restore LoRA.
+        active = {
+            key: slot for key, slot in restore.items()
+            if key.startswith("lora_") and slot.get("on")
+        }
+        assert list(active) == ["lora_1"]
+        assert active["lora_1"]["strength"] == 1
+        assert "restore" in active["lora_1"]["lora"].lower()
