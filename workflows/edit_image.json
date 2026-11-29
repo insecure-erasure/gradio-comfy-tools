@@ -13,7 +13,7 @@
   },
   "261": {
     "inputs": {
-      "lora_name": "Flux2-Klein-Image-RestoreV1.safetensors",
+      "lora_name": "flux2/Flux2-Klein-Image-RestoreV1.safetensors",
       "strength_model": 1,
       "model": [
         "231",

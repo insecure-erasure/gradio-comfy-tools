@@ -5,7 +5,7 @@ injects the image source (LoadImageByUrlOrPath), the edit/restoration prompt,
 the seed, steps, ColorMatch strength and LoRAs into the workflow, then
 submits via ComfyClient and returns the output image URL.
 
-Restore mode appends the restoration LoRA (Flux2-Klein-Image-RestoreV1) and
+Restore mode appends the restoration LoRA (flux2/Flux2-Klein-Image-RestoreV1) and
 uses the restoration prompt prefix — mirroring edit_image/tool.py.
 
 Two families are supported:
@@ -50,7 +50,7 @@ MIN_COLOR_MATCH, MAX_COLOR_MATCH = 0.0, 1.0
 # line (StringConcatenate) and the "Restore mode" boolean selects between the
 # plain prompt (edit) and that pair (restore) via "Prompt selector". The Qwen
 # graphs also own their restore LoRA: "Restore LoRA" (LoraLoaderModelOnly on the
-# loaded checkpoint: Flux2-Klein-Image-RestoreV1 for FLUX.2,
+# loaded checkpoint: flux2/Flux2-Klein-Image-RestoreV1 for FLUX.2,
 # qwen21/qwen-image-2.1-restore for Qwen) is picked by the same boolean through
 # "Model selector", before the user's Power Lora Loader slots.
 # The backend only fills the "Prompt" primitive and flips the boolean.

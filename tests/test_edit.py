@@ -89,7 +89,7 @@ def test_build_workflow_restore(wf):
     loader = nodes["Power Lora Loader (rgthree)"]["inputs"]
     assert loader["lora_1"]["on"] is False
     assert nodes["Restore LoRA"]["inputs"]["lora_name"] == (
-        "Flux2-Klein-Image-RestoreV1.safetensors"
+        "flux2/Flux2-Klein-Image-RestoreV1.safetensors"
     )
     assert nodes["Restore LoRA"]["inputs"]["model"] == ["231", 0]
     assert nodes["Model selector"]["inputs"]["switch"] == ["259", 0]
@@ -394,3 +394,23 @@ def test_flux2_prompt_has_no_scaffolding(wf):
     assert built["249"]["inputs"]["value"] == "make him smile"
     assert built["259"]["inputs"]["value"] is True
     assert built["221"]["inputs"]["text"] == ["260", 0]
+
+
+def test_restore_loras_are_family_prefixed(wf, qwf):
+    """ComfyUI matches lora_name EXACTLY against its list.
+
+    The FLUX restore LoRA lives in `flux2/` and the Qwen one in `qwen21/`; a
+    bare filename makes ComfyUI reject the whole prompt with
+    "Value not in list: lora_name" (seen in the wild), and a Windows separator
+    would break on the ComfyUI host.
+    """
+    for workflow, prefix in ((wf, "flux2/"), (qwf, "qwen21/")):
+        names = [
+            node["inputs"]["lora_name"]
+            for node in workflow.values()
+            if node["class_type"] in ("LoraLoaderModelOnly", "LoraLoader")
+        ]
+        assert names, "no LoRA loader found"
+        for name in names:
+            assert name.startswith(prefix), f"{name} is not in {prefix}"
+            assert "\\" not in name, f"{name} uses a Windows separator"

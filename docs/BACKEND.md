@@ -383,7 +383,7 @@ Two families run through `POST /api/edit`:
 | Model dropdown | `family` (flux2 / qwen21) | workflow selection + family model stack |
 | Modal: **Model** | `base_model` (exact checkpoint file of the family; `""` = default) | `Load Diffusion Model` (FLUX.2) / the Qwen branch UNET + `Custom Combo` |
 | 📁 Upload / 🔗 previous / URL field | `image` (filename or URL) | `Load Image (URL/Path)` |
-| 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: the backend only sets `Restore mode`; the graph adds its own restore prompt AND its restore LoRA (`Restore LoRA`: `Flux2-Klein-Image-RestoreV1.safetensors`, strength 1, picked by `Model selector` before the user's `Power Lora Loader` slots) |
+| 🖌️ Edit / 🩹 Restore (buttons) | `mode` ("edit" / "restore") | restore: the backend only sets `Restore mode`; the graph adds its own restore prompt AND its restore LoRA (`Restore LoRA`: `flux2/Flux2-Klein-Image-RestoreV1.safetensors`, strength 1, picked by `Model selector` before the user's `Power Lora Loader` slots) |
 | 👣 Steps | `steps` (1–15, default 6) | `Flux2Scheduler` |
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | 🎨 Color match | `color_match` (0–1; Edit default 0.25, Restore forces 0; 0 = off; step 0.01) | `Color Match` → `strength` |
