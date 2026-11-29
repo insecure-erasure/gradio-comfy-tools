@@ -46,11 +46,20 @@ COLOR_MATCH_TITLE = "Color Match"
 MIN_COLOR_MATCH, MAX_COLOR_MATCH = 0.0, 1.0
 
 _RESTORE_LORA_NAME = "Flux2-Klein-Image-RestoreV1.safetensors"
+# FLUX.2 restore prompt: PREPENDED to the user's text (ends with a comma so
+# the two read as one sentence).
 _RESTORE_PROMPT_PREFIX = (
     "restore the image quality, remove any compression artifacts, remove any "
     "haze and soft edges, enrich the original with new intricate detail in "
     "all textures and surfaces creating a professional photorealistic "
     "photograph with natural lighting and skin texture,"
+)
+# Qwen Image 2.1 restore prompt: same behaviour (prepended), wording for this
+# family. Its own sentence, so it ends with a period.
+_QWEN21_RESTORE_PROMPT_PREFIX = (
+    "Restore the photo: remove blur, noise and compression artifacts and "
+    "recover sharp, natural detail, keeping the same composition, people and "
+    "colors."
 )
 
 MODES = ("edit", "restore")
@@ -134,12 +143,16 @@ def resolve_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
     return resolved
 
 
-def _restore_prompt(prompt: str) -> str:
-    """Restore mode's prompt: the restoration prefix + the user's text."""
+def _restore_prompt(prompt: str, prefix: str = _RESTORE_PROMPT_PREFIX) -> str:
+    """Restore mode's prompt: the family's restoration prefix + the user text.
+
+    Same shape for both families (FLUX.2 and Qwen Image 2.1): the prefix goes
+    FIRST, followed by the user's prompt when there is one.
+    """
     stripped = prompt.strip()
     if not stripped:
-        return _RESTORE_PROMPT_PREFIX
-    return _RESTORE_PROMPT_PREFIX + " " + stripped
+        return prefix
+    return prefix + " " + stripped
 
 
 def build_qwen21_workflow(
@@ -191,7 +204,7 @@ def build_qwen21_workflow(
     # model. (The encoder's own ``negative_prompt`` widget is zeroed by the
     # graph, so a negative prompt has no effect in this flow.)
     nodes["Prompt"]["inputs"]["value"] = (
-        _restore_prompt(prompt) if restore else prompt
+        _restore_prompt(prompt, _QWEN21_RESTORE_PROMPT_PREFIX) if restore else prompt
     )
 
     # Checkpoint: only the selected branch's UNETLoader is written, so the
@@ -277,12 +290,7 @@ def build_workflow(
     # use the restoration prompt prefix (+ user prompt when provided).
     if restore:
         loras = list(loras) + [{"name": _RESTORE_LORA_NAME, "strength": 1.0}]
-    if restore:
-        value = _RESTORE_PROMPT_PREFIX
-        if stripped:
-            value += " " + stripped
-    else:
-        value = prompt
+    value = _restore_prompt(prompt) if restore else prompt
 
     base_name, base_entry = resolve_base_model(family, base_model)
 

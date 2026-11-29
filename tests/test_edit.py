@@ -284,17 +284,19 @@ def test_qwen21_loras(qwf):
     assert built["663"]["inputs"]["conditioning"] == ["496", 1]
 
 
-def test_qwen21_restore_keeps_the_prefix_but_not_the_flux_lora(qwf):
-    """Restore still works, but the FLUX restoration LoRA is never injected."""
+def test_qwen21_restore_prepends_its_own_prompt(qwf):
+    """Restore prepends the Qwen sentence (not FLUX's), and no FLUX LoRA."""
+    from tools.edit import _QWEN21_RESTORE_PROMPT_PREFIX, resolve_qwen21_workflow
+
     built, meta = build_workflow(
         qwf, family="qwen21", image="a.png", mode="restore", prompt="extra detail",
     )
-    from tools.edit import resolve_qwen21_workflow
-
     nodes = resolve_qwen21_workflow(built)
-    assert nodes["Prompt"]["inputs"]["value"] == (
-        _RESTORE_PROMPT_PREFIX + " extra detail"
-    )
+    value = nodes["Prompt"]["inputs"]["value"]
+    assert value.startswith("Restore the photo: remove blur, noise and compression")
+    assert value == _QWEN21_RESTORE_PROMPT_PREFIX + " extra detail"
+    # The FLUX wording never leaks into the Qwen family.
+    assert _RESTORE_PROMPT_PREFIX not in value
     assert meta["mode"] == "restore"
     assert meta["restore_lora"] is False
     assert "lora_1" not in nodes["Power Lora Loader (rgthree)"]["inputs"]
@@ -306,3 +308,16 @@ def test_flux2_honours_the_selected_checkpoint(wf):
     assert resolve_workflow(built)["Load Diffusion Model"]["inputs"]["unet_name"] == (
         "flux-2-klein-9b-nvfp4.safetensors"
     )
+
+
+def test_restore_prompt_prefixes_are_per_family(qwf):
+    from tools.edit import _QWEN21_RESTORE_PROMPT_PREFIX, resolve_qwen21_workflow
+
+    # Without user text the prefix alone is the prompt.
+    built, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="restore", prompt="  ")
+    assert resolve_qwen21_workflow(built)["Prompt"]["inputs"]["value"] == (
+        _QWEN21_RESTORE_PROMPT_PREFIX
+    )
+    # Edit mode never prepends anything.
+    built, _ = build_workflow(qwf, family="qwen21", image="a.png", mode="edit", prompt="hi")
+    assert resolve_qwen21_workflow(built)["Prompt"]["inputs"]["value"] == "hi"

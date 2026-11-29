@@ -408,7 +408,7 @@ Other nodes: `Load Diffusion Model` (flux-2-klein), `Load VAE`, `VAE Encode/Deco
 | 🌱 Seed + 🎲 | `seed` | `RandomNoise` |
 | Modal: Model | `base_model` (exact file) | `Custom Combo` index 0/1 → `Qwen 2.1 / Chatrlabs Omni` (turbo UNET, or the step90000 finetune + its `omni-turbo-8step` LoRA) **and** `Sigmas selector` (fixed `ManualSigmas` vs computed `Qwen21Sigmas`) |
 | Modal: LoRA config | `lora_config` | `Power Lora Loader (rgthree)` (before the cache, so it applies to the single sampler) |
-| 🩹 Restore | `mode="restore"` | the restoration prompt prefix is prepended to the injected prompt; the FLUX restoration LoRA is **not** injected |
+| 🩹 Restore | `mode="restore"` | the family's restore sentence is PREPENDED to the injected prompt (`_QWEN21_RESTORE_PROMPT_PREFIX`: "Restore the photo: remove blur, noise and compression artifacts and recover sharp, natural detail, keeping the same composition, people and colors."), exactly like FLUX.2 does with its own prefix; the FLUX restoration LoRA is **not** injected |
 | 👣 Steps | **ignored** (stepper locked in the UI) | the schedules are the technique: `ManualSigmas` (8 steps) / `Qwen21Sigmas.steps = 8`; never overridden |
 | 🎨 Color match | **not sent** (control disabled) | the graph has no `ColorMatch` node |
 | 🧩 Extend (outpaint) | — | **not available** for this family (button + ⛶ chip disabled) |
