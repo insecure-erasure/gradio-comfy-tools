@@ -23,7 +23,9 @@
 
 ### Model listings (for the UI dropdowns)
 - `list_loras()` → `GET /models/loras`; `list_diffusion_models()` → `GET /models/diffusion_models`. Both handle a list of strings or a list of `{name}` objects.
-- Exposed to the UI via `GET /api/loras` and `GET /api/diffusion-models` (same-origin proxies).
+- Exposed to the UI via `GET /api/loras` and `GET /api/diffusion-models` (same-origin
+  proxies; the latter accepts `?family=` to return only that family's installed
+  checkpoints — see §5.1).
 
 ### Image validation (source preview ✓)
 - `POST /api/check-image` (`server.py`) validates that a source value is a
@@ -214,12 +216,12 @@ Precedence: `UI control / global setting  >  workflow default`
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
-| 👣 Steps (auto per family) | `steps` (1–50; 0 = family default) | `Steps` (via `BasicScheduler`) |
+| 👣 Steps (auto per family) | `steps` (1–50; 0 = family default; **ignored** by `fixed_steps` families, see below) | `Steps` (via `BasicScheduler`) |
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | LoRAs (advanced modal: `LoRA config (JSON)`) | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar) | `prompt` | `Prompt` → `CLIP Text Encode (Prompt)` |
-| Modal: Model name (Edit only) | `model` (.safetensors, free-form file override) | `Load Diffusion Model` |
-| Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; the Qwen Image 2.1 pair always runs `qwen_image_21.json`, where the toggle is a node input (see below) |
+| *(API/CLI only)* free-form model file | `model` (.safetensors; the GUI does not send it — it picks a family checkpoint instead) | `Load Diffusion Model` / the active Qwen branch |
+| Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; the Qwen Image 2.1 family always runs `qwen_image_21.json`, where the toggle is a node input (see below) |
 
 Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `Switch (SIGMAS)`, `VAE Decode`; output: `Random Preview Image`.
 
@@ -321,7 +323,7 @@ to avoid that padding.
 | Steps (auto per family) | `steps` | `KSampler (Advanced) 1` **and** `2` (same value) |
 | Seed + 🎲 | `seed` | `KSampler (Advanced) 1` **only** |
 | LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (feeds stage 2 only — deliberate) |
-| Model name | `model` | `Load Diffusion Model` |
+| Modal: **Model** | `base_model` | `Load Diffusion Model` (the GUI no longer sends `model`) |
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (replaces the prompt conditioning for the first timestep slice; `""` keeps the original behaviour) |
 | — (per family) | — | `ConditioningTimestepThreshold` (`90:93`): 0.105 (Z-Image) / 0.112 (Krea 2) |
 | — (fixed in JSON) | — | `KSampler (Advanced) 2` seed: ComfyUI ignores `noise_seed` with `add_noise: disable`, so it stays 0 |
@@ -336,7 +338,7 @@ to avoid that padding.
 | Steps (total) | `steps` | `Flux2Scheduler` (the graph splits it 1 + N-1 via `SplitSigmas step=1`) |
 | Seed + 🎲 | `seed` | `RandomNoise` (stage 1; stage 2 uses `DisableNoise`) |
 | LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (feeds stage 2 only — deliberate) |
-| Model name | `model` | `Load Diffusion Model` |
+| Modal: **Model** | `base_model` | `Load Diffusion Model` (the GUI no longer sends `model`) |
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (used by stage 1) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.13 |
 
@@ -352,7 +354,7 @@ to avoid that padding.
 | Steps | **ignored** (`fixed_steps`) | `Base steps` = 8 always; the toggle's `Math Int (+1)` derives 9 for the Omni sigma node. The turbo branch's sigmas come from `ManualSigmas` and ignore it |
 | Seed + 🎲 | `seed` | `RandomNoise` (shared by both stages) |
 | LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (feeds stage 2 only — deliberate, same as the other variability workflows) |
-| Model name | `model` | the ACTIVE branch only: `Qwen Image 2.1 Model` or `Chatrlabs Omni Model` |
+| *(API/CLI only)* free-form model file | `model` | the ACTIVE branch only: `Qwen Image 2.1 Model` or `Chatrlabs Omni Model` |
 | Modal: Increase randomness | `variability` | `Increase randomness` (`593`) → split step 0/1, `ManualSigmas` pair, Omni step count, stage-2 latent and stage-2 noise |
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (same timestep-gated `ConditioningCombine` as `dit_var.json`) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.11 |
@@ -418,15 +420,18 @@ The source image reaches the sampler through the encoder's LATENT output, so
 the result keeps the source resolution (no resolution nodes in this graph).
 The workflow ships `qwen_image_2.1_vae_bf16.safetensors`; the builder always
 overrides it with the family VAE
-(`texture_fix_vae_for_qwen_image_2.1_bf16.safetensors`). `restore` still
-works — the restoration prompt prefix is applied — but the FLUX restoration
-LoRA is **not** injected into a Qwen model (`meta["restore_lora"] = false`).
+(`texture_fix_vae_for_qwen_image_2.1_bf16.safetensors`). `restore` is composed
+entirely by the graph (its own sentence + blank line, and its own restore LoRA),
+and `meta["restore_lora"]` is `True` in restore mode for both families — it
+reports that the graph-side restore LoRA is in play, not that the backend added
+one.
 
 ### 5.2.1 Extend 🧩 — `extend_image.json`
 
 `POST /api/edit` with `mode="extend"` dispatches to `tools/extend.py` instead
-of the Edit builder. It uses the **same FLUX.2 Klein 9B stack** as Edit, so
-there is no model selector or separate tab.
+of the Edit builder. It uses the **same FLUX.2 Klein 9B stack** as Edit and
+ignores the Edit tab's `family`/`base_model` selectors: outpaint is FLUX.2-only
+(the UI disables it for the Qwen family) and has no tab of its own.
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
@@ -669,6 +674,7 @@ seed as a string (JSON numbers would lose precision in the browser).
 | `qwen_image_21.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `flux2_var.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `edit_image.json` | `RandomNoise` | `noise_seed` | uint64 |
+| `qwen_image_21_edit.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `face_swap.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `generate_video.json` / `generate_video_wan22.json` | `EasySeed` | `seed` | `2^50` (`1125899906842624`) |
 | `seedvr2_upscale.json` | `SeedVR2 Video Upscaler (v2.5.24)` | `seed` | uint32 (`4294967295`) |

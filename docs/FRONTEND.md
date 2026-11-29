@@ -205,10 +205,11 @@ the variability config instead: Z-Image Turbo 10 steps / 16, Krea 2 9 steps /
 16, FLUX.2 7 steps / 16, Qwen Image 2.1 9 steps / 16.
 
 The per-family defaults (labels, auto steps, VAE scale, variability step
-budget and checkpoints) come from `FAMILY_DEFAULTS` in `static/js/state.js`,
-the frontend mirror of `FAMILY_CONFIGS` in `tools/generate.py`. The toolbar
+budget, `fixedSteps`) come from `FAMILY_DEFAULTS` in `static/js/state.js`, the
+frontend mirror of `FAMILY_CONFIGS` in `tools/generate.py`. The toolbar
 options are built from that object; `tabs.js` no longer carries
-`data-steps`/`data-vae`.
+`data-steps`/`data-vae`. The CHECKPOINTS are not mirrored: they come from the
+API, which owns the family/base-model definition.
 
 **Two levels, one dropdown each.** The toolbar's *Model* dropdown selects the
 **family** (Krea 2, FLUX.2 Klein, Z-Image Turbo, Qwen Image 2.1). Inside the ⚙️
@@ -226,7 +227,8 @@ checkpoint does not recalculate steps or resolution: it only changes which
 weights — and, for Qwen, which sigma source (the backend maps the file to the
 graph's `Custom Combo` index) — the workflow loads. The Generate tab no
 longer shows the generic diffusion-model list, so it has no free-form filename
-override (Edit keeps its own *Model name* file select).
+override; Edit works the same way (its ⚙️ *Model* also lists the family's
+installed checkpoints, never the raw file list).
 
 **Qwen Image 2.1 uses `fixedSteps: true`**: the workload is pinned by the
 workflow's sigma schedule (the turbo checkpoint's `ManualSigmas` list *is* the
@@ -271,8 +273,15 @@ empty and the prompt fills it; see also deviation 14):
     outpaint yet. Switching back to FLUX.2 restores all three controls and the
     default step count.
 - **Actions**: 🪄 refine · 🩹 Restore · 🧩 Extend · 🖌️ Edit. The Edit button
-  requires a prompt; Restore and Extend are always active (Extend is disabled
-  while the Qwen family is selected).
+  requires a prompt; Restore is always active; Extend is disabled (button and
+  ⛶ chip) while the Qwen family is selected.
+- **Restore is composed by the workflow**, in both families: the graph holds a
+  `Restore prompt` sentence, joins it to your text with a blank line and picks
+  the result with a `Restore mode` boolean (the backend only flips it), and the
+  same boolean inserts the graph's `Restore LoRA` before your ⚙️ LoRAs. With no
+  prompt typed, the injected text is the restore sentence alone. The
+  FLUX.2 prefix ends in a comma and its sentence is its own; Qwen's is a closed
+  sentence.
 - **Crop**: a separate overlay button on the output pane (top-right, left
   of ⛶), not part of the action row. It opens on the image currently shown
   (active compare side or source) and uses a shared editor:
@@ -698,8 +707,8 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
 
 | Tab | Fields |
 |---|---|
-| Generate | `Model name` (dropdown from `/models/diffusion_models`) · LoRA editor · `Increase randomness` (checkbox, rendered only for the supported families: Z-Image Turbo, Krea 2 and FLUX.2) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
-| Edit | LoRA editor |
+| Generate | **`Model`** (the family's checkpoints, dropdown fed by `/api/diffusion-models?family=...`) · LoRA editor · `Increase randomness` (checkbox, rendered for every family in `VARIABILITY_FAMILIES`: Z-Image Turbo, Krea 2, FLUX.2 and Qwen Image 2.1) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
+| Edit | **`Model`** (same family-scoped list as Generate) · LoRA editor |
 | Upscale | *(none)* |
 | Video (wan21) | `Diffusion model` (dropdown) · LoRA editor · `Negative prompt` (bottom) |
 | Video (wan22) | `Diffusion model HIGH/LOW` (2 dropdowns) · LoRA editor HIGH/LOW (2) · `Negative prompt` (bottom, single) |
@@ -731,8 +740,12 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
   empty/blank rows are dropped both when parsing saved configs and when
   saving (`parseLoraJson` / `loraSetsToJson`), and "＋ Add LoRA" only adds
   a row when the server actually has LoRAs.
-- **Model dropdowns** are populated from `/models/diffusion_models` (via
-  `GET /api/diffusion-models`), with a "— default —" empty option.
+- **Model dropdowns**: the generic list (Video, and the legacy Edit select) is
+  the raw `/models/diffusion_models` (via `GET /api/diffusion-models`) with a
+  "— default —" empty option. The **Generate/Edit `Model`** field is different:
+  it lists only the active family's INSTALLED checkpoints
+  (`?family=<family>`), has no empty option, and pre-selects the family
+  default (see §3.1).
 - **wan22 dual path**: the modal is **wider** (`modal-wide`, 760px) and the
   HIGH/LOW paths are **vertical sections** — each a titled box (`.lora-section`
   + `.lora-section-title`) holding its own `Diffusion model` dropdown and
@@ -936,7 +949,7 @@ mobile case, where `requestFullscreen()` from a tap succeeds) and back on
 | `POST /api/cancel` | cancel the most recent job (interrupt running + delete pending) |
 | `POST /api/settings` | persist settings |
 | `GET /api/loras` | LoRA names from ComfyUI (`/models/loras`) |
-| `GET /api/diffusion-models` | diffusion model names (`/models/diffusion_models`) |
+| `GET /api/diffusion-models` | diffusion model names (`/models/diffusion_models`). With `?family=<family>`: only that family's DECLARED checkpoints that ComfyUI actually has, as `{models, default, missing}` (exact filename membership, no pattern matching) |
 | `POST /api/generate` / `edit` / `upscale` / `video` | run the tools. Failures: **400** = terminal (bad request, or a ComfyUI execution error such as OOM — the job is dead, the `detail` carries the ComfyUI message); **408** = the backend's own wait timed out but ComfyUI may still be running (the WS listener records the result if it completes — the frontend keeps recovering). `POST /api/face-swap` additionally returns `face_preview` (same shape as the result) when the workflow produced its extracted-face output. |
 | `POST /api/refine-prompt` | 🪄 refine a prompt via the llama-server refiner (OpenAI-compatible; `stream:true` → SSE of deltas, `system_prompt` override) |
 | `GET /api/refiner-models` | model ids served by the llama.cpp router (`{models: [id…], default: id}` — `default` is what auto picks; `{models: [], default: ""}` when the refiner is not configured) |

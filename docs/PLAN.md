@@ -28,9 +28,13 @@ expected result. Do not move to the next phase until the user validates it.
 | A8 | Extend: `tools/extend.py` + `extend_image.json` + `mode="extend"` in Edit (padding/feathering, ColorMatch strength, compare, gallery) | ✅ |
 | A9 | Crop: `tools/crop.py` + `crop_image.json` + `mode="crop"` in Edit; crop pane button, inline desktop / fullscreen mobile editor, compare + gallery | ✅ |
 | A10 | Adjust: `tools/adjust.py` + `adjust_image.json` + `mode="adjust"` in Edit; one LayerColor node, brightness/contrast/saturation panel, compare + gallery | ✅ |
+| A11 | Generate · Qwen Image 2.1: `qwen_image_21.json` + `qwen21` family with two checkpoints (`base_models`), `resolve_base_model()`, `GET /api/diffusion-models?family=`, ⚙️ `Model` per family, fixed 8/9 steps | ✅ |
+| A12 | Edit · Qwen Image 2.1: `qwen_image_21_edit.json` + `family`/`base_model` on `POST /api/edit`; ColorMatch and Outpaint disabled for that family; restore (prompt + LoRA) composed inside both edit graphs; VAE forced to the family's texture-fix one | ✅ |
 
 Details of each A-phase remain below as reference (input contracts, per-node
-injections, manual validation steps).
+injections, manual validation steps). A11/A12 are documented in
+`docs/BACKEND.md` §5.1/§5.2 (the checks and pending work live in
+`docs/TODO.md`).
 
 ---
 
