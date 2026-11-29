@@ -42,6 +42,9 @@ def test_index_serves_app_html(client):
     # Portrait prompt modal has a dock below the field for parameter chips
     # that would otherwise overlap the generation action pills.
     assert 'id="promptChipsDock"' in resp.text
+    # Remote previews load as plain <img src="URL">: no Referer, or
+    # hotlink-protected hosts answer 403 and the pane stays blank.
+    assert '<meta name="referrer" content="no-referrer">' in resp.text
 
 
 def test_settings_get(client, tmp_config):

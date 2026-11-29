@@ -3,6 +3,11 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<!-- Remote source images are loaded as plain <img src="URL"> (see
+     beforeProxyUrl in source.js). Send no Referer: hotlink-protected hosts
+     (e.g. pictoa behind Cloudflare) answer 403 to a foreign Referer and the
+     preview would stay blank. -->
+<meta name="referrer" content="no-referrer">
 <title>Comfy Tools</title>
 <link rel="stylesheet" href="/static/css/base.css?v={{ asset_version }}">
 <link rel="stylesheet" href="/static/css/layout.css?v={{ asset_version }}">
