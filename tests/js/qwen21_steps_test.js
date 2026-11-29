@@ -1,4 +1,5 @@
-// Unit tests for the fixed-step lock of the Generate tab (Qwen Image 2.1).
+// Unit tests for the two Generate-toolbar behaviours of the Qwen Image 2.1
+// family: the locked 👣 stepper and the checkpoint ("base model") select.
 // Run directly (`node tests/js/qwen21_steps_test.js`) or via pytest
 // (tests/test_qwen21_steps_js.py), which skips without node.
 
@@ -17,15 +18,21 @@ const src = ['state.js', 'generate.js']
   .map((f) => fs.readFileSync(path.join(DIR, f), 'utf8'))
   .join('\n;\n');
 
-// Minimal input stand-in: like the DOM, `value` is always a string, and the
+// Minimal element stand-in: like the DOM, `value` is always a string, and the
 // element is created on first lookup (the real pane ships with the inputs).
-class FakeInput {
-  constructor() { this._value = ''; this.disabled = false; this.title = ''; }
+class FakeEl {
+  constructor() {
+    this._value = '';
+    this.disabled = false;
+    this.title = '';
+    this.innerHTML = '';
+    this.style = {};
+  }
   get value() { return this._value; }
   set value(v) { this._value = String(v); }
 }
 const els = {};
-const el = (id) => els[id] || (els[id] = new FakeInput());
+const el = (id) => els[id] || (els[id] = new FakeEl());
 
 global.document = { getElementById: (id) => el(id) };
 global.window = { advancedValues: { generate: {} } };
@@ -41,9 +48,12 @@ const test = (name, fn) => tests.push([name, fn]);
 function sync(family, variability) {
   el('genModelFamily').value = family;
   window.advancedValues.generate.variability = !!variability;
+  syncBaseModelSelect();
   syncVariabilitySteps();
   return el('genSteps');
 }
+
+// ── 👣 locked steps ───────────────────────────────────────────────────────
 
 test('qwen21 locks the stepper at 8', () => {
   const steps = sync('qwen21', false);
@@ -56,12 +66,6 @@ test('qwen21 + Increase randomness locks it at 9', () => {
   const steps = sync('qwen21', true);
   assert.strictEqual(steps.value, '9');
   assert.strictEqual(steps.disabled, true);
-});
-
-test('Uncensored Omni is locked the same way', () => {
-  assert.strictEqual(sync('qwen21_omni', false).value, '8');
-  assert.strictEqual(sync('qwen21_omni', false).disabled, true);
-  assert.strictEqual(sync('qwen21_omni', true).value, '9');
 });
 
 test('other families keep the stepper editable', () => {
@@ -94,6 +98,47 @@ test('a locked stepper ignores the +/- buttons', () => {
   assert.strictEqual(input.value, '8');
   onStepsInput(); // also a no-op while locked
   assert.strictEqual(input.value, '8');
+});
+
+// ── base model (checkpoint) select ────────────────────────────────────────
+
+test('qwen21 exposes both checkpoints, defaulting to the turbo one', () => {
+  sync('qwen21', false);
+  const sel = el('genBaseModel');
+  assert.notStrictEqual(sel.style.display, 'none');
+  assert.ok(sel.innerHTML.includes('Qwen Image 2.1'));
+  assert.ok(sel.innerHTML.includes('Uncensored Omni'));
+  assert.strictEqual(sel.value, 'Qwen Image 2.1');
+  assert.strictEqual(toolbarValues.genBaseModel, 'Qwen Image 2.1');
+});
+
+test('single-checkpoint families hide the select', () => {
+  toolbarValues.genBaseModel = '';
+  for (const family of ['krea2', 'zimage', 'flux2']) {
+    sync(family, false);
+    const sel = el('genBaseModel');
+    assert.strictEqual(sel.style.display, 'none', family);
+    assert.strictEqual(sel.innerHTML, '', family);
+    // Nothing is sent: the backend uses the family default checkpoint.
+    assert.strictEqual(sel.value, '', family);
+  }
+});
+
+test('the chosen checkpoint survives a family round-trip', () => {
+  sync('qwen21', false);
+  el('genBaseModel').value = 'Uncensored Omni';
+  onBaseModelChange();
+  assert.strictEqual(toolbarValues.genBaseModel, 'Uncensored Omni');
+  // Coming back from another family keeps the user's pick.
+  sync('krea2', false);
+  sync('qwen21', false);
+  assert.strictEqual(el('genBaseModel').value, 'Uncensored Omni');
+});
+
+test('a checkpoint from another family falls back to the default', () => {
+  toolbarValues.genBaseModel = 'Krea 2'; // e.g. a stale persisted value
+  sync('qwen21', false);
+  assert.strictEqual(el('genBaseModel').value, 'Qwen Image 2.1');
 });
 
 let failed = 0;

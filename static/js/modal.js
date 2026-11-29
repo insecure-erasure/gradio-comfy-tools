@@ -542,12 +542,10 @@ function purePath(str) {
 function loraDirForContext() {
   switch (currentModalTab) {
     case 'generate':
-      // Qwen Image 2.1 and its Omni sibling share the `qwen21/` LoRA folder
-      // (the Omni turbo LoRA ships there too).
+      // Qwen Image 2.1 keeps its checkpoints (incl. the Omni one) in qwen21/
       return toolbarValues.genFamily === 'zimage' ? 'zit'
         : toolbarValues.genFamily === 'krea2' ? 'krea2'
-        : (toolbarValues.genFamily === 'qwen21' || toolbarValues.genFamily === 'qwen21_omni')
-          ? 'qwen21'
+        : toolbarValues.genFamily === 'qwen21' ? 'qwen21'
         : 'flux2'; // flux2 default
     case 'edit':
       return 'flux2'; // Edit uses the flux-2-klein model
