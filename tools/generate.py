@@ -14,12 +14,12 @@ first-step threshold), never the technique.
 
 ``qwen_image_21.json`` serves BOTH modes for the Qwen Image 2.1 family: the
 "Increase randomness" knob is a workflow input rather than a different file,
-so ``qwen21`` / ``qwen21_omni`` are dispatched to ``build_qwen21_workflow``
-whether or not variability is on. That graph also carries the checkpoint
-choice: a ``Custom Combo`` drives one ``TwoWaySwitch`` for the model and
-another for the sigma source, because each checkpoint needs its own schedule.
-The sigma schedule pins the step count (8 normally, 9 with variability), so
-the user ``steps`` value is ignored for these families.
+so ``qwen21`` is dispatched to ``build_qwen21_workflow`` whether or not
+variability is on. That graph also carries the family's two checkpoints: a
+``Custom Combo`` drives one ``TwoWaySwitch`` for the model and another for the
+sigma source, because each checkpoint needs its own schedule. The sigma
+schedule pins the step count (8 normally, 9 with variability), so the user
+``steps`` value is ignored for this family.
 
 ``FAMILY_CONFIGS`` is the single source of truth for the family data.
 ``MODEL_CONFIGS`` and ``VARIABILITY_CONFIGS`` are derived views kept for
@@ -43,20 +43,26 @@ from tools._common import WorkflowError
 WORKFLOW_FILE = "workflows/smart_generate_image.json"
 QWEN21_WORKFLOW_FILE = "workflows/qwen_image_21.json"
 VARIABILITY_FAMILY = "zimage"  # default family for variability mode
-# Families backed by qwen_image_21.json. Both run the SAME graph in standard
-# and variability mode (the toggle is a node input); only the checkpoint
-# loaded by the active branch differs.
-QWEN21_FAMILIES = ("qwen21", "qwen21_omni")
-DEFAULT_QWEN21_FAMILY = "qwen21"
+# A family groups the checkpoints that share a text encoder, VAE, clip type
+# and sampling technique; ``base_models`` lists the files that belong to it.
+# The Qwen Image 2.1 family carries two of them and the graph's ``Custom
+# Combo`` selects between their model/sigma branches.
+QWEN21_FAMILY = "qwen21"
 
-# Single source of truth for the Generate families. ``standard`` feeds the
+# Single source of truth for the Generate families. ``base_models`` lists the
+# checkpoints that belong to the family (display name -> file, plus the
+# workflow selector when the graph has one); ``standard`` feeds the
 # single-stage workflow; ``variability`` feeds the two-stage "Increase
 # randomness" workflow (Z-Image/Krea 2 share dit_var.json; FLUX.2 uses
-# flux2_var.json). MODEL_CONFIGS / VARIABILITY_CONFIGS /
-# VARIABILITY_WORKFLOW_FILES below are derived views kept for compatibility.
+# flux2_var.json; Qwen Image 2.1 reuses its own file). MODEL_CONFIGS /
+# VARIABILITY_CONFIGS / VARIABILITY_WORKFLOW_FILES / FAMILY_BASE_MODELS are
+# derived views kept for compatibility.
 FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "zimage": {
-        "model": "zImageTurbo-mxfp8.safetensors",
+        "base_models": {
+            "Z-Image Turbo": {"file": "zImageTurbo-mxfp8.safetensors"},
+        },
+        "default_base_model": "Z-Image Turbo",
         "text_encoder": "qwen3_4b_instruct_2507_mxfp8.safetensors",
         "vae": "Z-Image_half_natural_vae.safetensors",
         "clip_type": "lumina2",
@@ -77,7 +83,10 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
         },
     },
     "krea2": {
-        "model": "krea2_turbo_mixed_nvfp4.safetensors",
+        "base_models": {
+            "Krea 2": {"file": "krea2_turbo_mixed_nvfp4.safetensors"},
+        },
+        "default_base_model": "Krea 2",
         "text_encoder": "qwen3_vl_4b_instruct_mxfp8.safetensors",
         "vae": "qwen_image_vae.safetensors",
         "clip_type": "krea2",
@@ -98,7 +107,10 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
         },
     },
     "flux2": {
-        "model": "flux-2-klein-9b-nvfp4.safetensors",
+        "base_models": {
+            "FLUX.2 Klein": {"file": "flux-2-klein-9b-nvfp4.safetensors"},
+        },
+        "default_base_model": "FLUX.2 Klein",
         "text_encoder": "qwen_3_8b_nvfp4.safetensors",
         "vae": "flux2-vae-small-bf16.safetensors",
         "clip_type": "flux2",
@@ -118,41 +130,26 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "divisible_by": 16,
         },
     },
-    # Qwen Image 2.1 (turbo, 8-step distilled) — the default base model of
-    # the pair. Its sigmas are a fixed list, so the step count is pinned.
+    # Qwen Image 2.1: two checkpoints, one graph. Each base model names the
+    # ``Custom Combo`` option that switches BOTH the UNET and the sigma source
+    # (the turbo branch's fixed ManualSigmas vs the Omni computed sigmas).
     "qwen21": {
-        "model": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+        "base_models": {
+            "Qwen Image 2.1": {
+                "file": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+                "combo_index": 0,
+                "combo_choice": "Qwen Image 2.1",
+            },
+            "Uncensored Omni": {
+                "file": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+                "combo_index": 1,
+                "combo_choice": "Uncensored Omni",
+            },
+        },
+        "default_base_model": "Qwen Image 2.1",
         "text_encoder": "qwen3_vl_8b_nvfp4.safetensors",
         "vae": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
         "clip_type": "qwen_image",
-        "combo_index": 0,
-        "combo_choice": "Qwen Image 2.1",
-        "standard": {
-            "vae_scale_factor": 16,
-            "cfg": 1.0,
-            "steps": 8,
-            "sampler": "euler",
-            "scheduler": "",
-            "sigma_selector_index": 1,
-            "fixed_steps": True,
-        },
-        "variability": {
-            "workflow": QWEN21_WORKFLOW_FILE,
-            "steps": 9,
-            "timestep_threshold": 0.11,
-            "divisible_by": 16,
-        },
-    },
-    # Chatrlabs Omni: same 2.1 base + its 8-step turbo LoRA. Its sigmas are
-    # computed by "Chatrlabs Omni Sigmas" from the latent size + steps, but
-    # the step count is pinned to the same 8/9 pair for now.
-    "qwen21_omni": {
-        "model": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
-        "text_encoder": "qwen3_vl_8b_nvfp4.safetensors",
-        "vae": "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors",
-        "clip_type": "qwen_image",
-        "combo_index": 1,
-        "combo_choice": "Uncensored Omni",
         "standard": {
             "vae_scale_factor": 16,
             "cfg": 1.0,
@@ -174,7 +171,9 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
 # Derived views with the same shapes/keys as the previous hand-written dicts.
 MODEL_CONFIGS: dict[str, dict[str, Any]] = {
     family: {
-        "model": cfg["model"],
+        # The default base model is the family's "model" for the builders and
+        # the UI label fallback; ``base_models`` holds the whole set.
+        "model": cfg["base_models"][cfg["default_base_model"]]["file"],
         "text_encoder": cfg["text_encoder"],
         "vae": cfg["vae"],
         "vae_scale_factor": cfg["standard"]["vae_scale_factor"],
@@ -206,6 +205,14 @@ VARIABILITY_WORKFLOW_FILES: dict[str, str] = {
     for family, cfg in FAMILY_CONFIGS.items()
 }
 
+# Base models per family (names as shown in the UI), and the default one.
+FAMILY_BASE_MODELS: dict[str, list[str]] = {
+    family: list(cfg["base_models"]) for family, cfg in FAMILY_CONFIGS.items()
+}
+DEFAULT_BASE_MODELS: dict[str, str] = {
+    family: cfg["default_base_model"] for family, cfg in FAMILY_CONFIGS.items()
+}
+
 FAMILY_OPTIONS = list(FAMILY_CONFIGS.keys())
 VARIABILITY_FAMILIES = list(VARIABILITY_CONFIGS.keys())
 
@@ -235,6 +242,33 @@ def load_workflow() -> dict[str, dict]:
 def load_qwen21_workflow() -> dict[str, dict]:
     """Load the Qwen Image 2.1 / Chatrlabs Omni text-to-image graph."""
     return _common.load_workflow_json(QWEN21_WORKFLOW_FILE)
+
+
+def resolve_base_model(family: str, base_model: str = "") -> tuple[str, dict[str, Any]]:
+    """Pick one of ``family``'s base models by name (or by file name).
+
+    ``""`` means the family default. Raises GenerateError when the requested
+    checkpoint does not belong to the family, which is what stops a model from
+    being injected into a workflow that cannot run it.
+    """
+    try:
+        cfg = FAMILY_CONFIGS[family]
+    except KeyError:
+        raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}") from None
+    models = cfg["base_models"]
+    if not base_model:
+        name = cfg["default_base_model"]
+        return name, models[name]
+    if base_model in models:
+        return base_model, models[base_model]
+    # Accept the model FILE too (the advanced modal sends filenames).
+    for name, entry in models.items():
+        if entry["file"] == base_model:
+            return name, entry
+    raise GenerateError(
+        f"Base model {base_model!r} does not belong to family {family!r}; "
+        f"options: {list(models)}"
+    )
 
 
 def load_variability_workflow(family: str = VARIABILITY_FAMILY) -> dict[str, dict]:
@@ -409,9 +443,18 @@ def _normalize_params(
 # --------------------------------------------------------------------------- #
 # Common injection helpers (shared by the standard and variability builders)
 # --------------------------------------------------------------------------- #
-def _inject_model_stack(nodes: dict[str, dict], cfg: dict[str, Any], p: dict[str, Any]) -> None:
-    """Write the family model stack into the shared loader nodes."""
-    nodes["Load Diffusion Model"]["inputs"]["unet_name"] = p["model"] or cfg["model"]
+def _inject_model_stack(
+    nodes: dict[str, dict],
+    cfg: dict[str, Any],
+    p: dict[str, Any],
+    base_model: str = "",
+) -> None:
+    """Write the family model stack into the shared loader nodes.
+
+    ``base_model`` is the family's default checkpoint file; the free-form
+    ``model`` parameter still wins when the user types a file in the modal.
+    """
+    nodes["Load Diffusion Model"]["inputs"]["unet_name"] = p["model"] or base_model or cfg["model"]
     nodes["Load CLIP"]["inputs"]["clip_name"] = cfg["text_encoder"]
     nodes["Load CLIP"]["inputs"]["type"] = cfg["clip_type"]
     nodes["Load VAE"]["inputs"]["vae_name"] = cfg["vae"]
@@ -486,13 +529,16 @@ def build_workflow(
     seed: int = -1,
     lora_config: str = "[]",
     model: str = "",
+    base_model: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into a copy of the workflow.
 
-    Returns ``(workflow, meta)`` where ``meta`` carries resolved info for
-    logging/tests: reduced W:H, resolved steps, resolved seed, family config.
+    ``base_model`` selects one of the family's checkpoints (name or file;
+    ``""`` = the family default) and ``model`` remains the free-form file
+    override. Returns ``(workflow, meta)`` where ``meta`` carries resolved
+    info for logging/tests: reduced W:H, resolved steps/seed, family config.
     """
-    if family in QWEN21_FAMILIES:
+    if family == QWEN21_FAMILY:
         raise GenerateError(
             f"Family {family!r} uses {QWEN21_WORKFLOW_FILE}; call "
             "build_qwen21_workflow (generate_image dispatches it for you)"
@@ -500,6 +546,7 @@ def build_workflow(
     if family not in MODEL_CONFIGS:
         raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}")
     cfg = MODEL_CONFIGS[family]
+    base_name, base_entry = resolve_base_model(family, base_model)
     p = _normalize_params(
         prompt=prompt,
         steps=steps,
@@ -515,7 +562,7 @@ def build_workflow(
     nodes = resolve_workflow(wf)
 
     # Shared trunk: model stack, resolution, prompt and LoRAs.
-    _inject_model_stack(nodes, cfg, p)
+    _inject_model_stack(nodes, cfg, p, base_entry["file"])
     _inject_resolution(
         nodes, p, megapixel, cfg["vae_scale_factor"], set_aspect_ratio=True
     )
@@ -540,6 +587,7 @@ def build_workflow(
 
     meta = {
         "family": family,
+        "base_model": base_name,
         "reduced_w": p["reduced_w"],
         "reduced_h": p["reduced_h"],
         "steps": p["steps"],
@@ -560,6 +608,7 @@ def _build_flux2_variability_workflow(
     seed: int = -1,
     lora_config: str = "[]",
     model: str = "",
+    base_model: str = "",
     initial_conditioning: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into the FLUX.2 high-variability workflow.
@@ -576,6 +625,7 @@ def _build_flux2_variability_workflow(
         raise GenerateError(f"FLUX.2 variability requires family='flux2', got {family!r}")
     cfg = MODEL_CONFIGS[family]
     vcfg = VARIABILITY_CONFIGS[family]
+    base_name, base_entry = resolve_base_model(family, base_model)
     p = _normalize_params(
         prompt=prompt,
         steps=steps,
@@ -597,7 +647,7 @@ def _build_flux2_variability_workflow(
     nodes = resolve_flux2_variability_workflow(wf)
 
     # Shared trunk: model stack, resolution, gated conditioning and LoRAs.
-    _inject_model_stack(nodes, cfg, p)
+    _inject_model_stack(nodes, cfg, p, base_entry["file"])
     _inject_resolution(nodes, p, megapixel, vcfg["divisible_by"])
     _inject_variability_conditioning(
         nodes, p, initial_conditioning, vcfg["timestep_threshold"]
@@ -610,6 +660,7 @@ def _build_flux2_variability_workflow(
 
     meta = {
         "family": family,
+        "base_model": base_name,
         "reduced_w": p["reduced_w"],
         "reduced_h": p["reduced_h"],
         "steps": p["steps"],
@@ -626,7 +677,8 @@ def _build_flux2_variability_workflow(
 def build_qwen21_workflow(
     workflow: dict[str, dict],
     *,
-    family: str = DEFAULT_QWEN21_FAMILY,
+    family: str = QWEN21_FAMILY,
+    base_model: str = "",
     variability: bool = False,
     prompt: str = "",
     aspect_ratio: str = DEFAULT_ASPECT_RATIO,
@@ -655,22 +707,26 @@ def build_qwen21_workflow(
     and the variability toggle derives ``base + 1`` (the graph's ``mathInt``),
     so ``Base steps`` is written with the standard value in both modes.
 
+    ``base_model`` picks one of the family's checkpoints (name or file; ``""``
+    = Qwen Image 2.1, the default), and that choice is what drives the Combo
+    index — the checkpoint and its sigma source travel together.
+
     As in the other variability workflows, the LoRA loader feeds stage 2
     only, and the seed goes to the single shared ``RandomNoise``.
     """
-    if family not in QWEN21_FAMILIES:
+    if family != QWEN21_FAMILY:
         raise GenerateError(
-            f"build_qwen21_workflow requires family in {list(QWEN21_FAMILIES)}, "
-            f"got {family!r}"
+            f"build_qwen21_workflow requires family={QWEN21_FAMILY!r}, got {family!r}"
         )
-    fcfg = FAMILY_CONFIGS[family]  # carries the Combo index/choice
     cfg = MODEL_CONFIGS[family]
     vcfg = VARIABILITY_CONFIGS[family]
-    # The sigma source pins the steps: 8 normally, 9 with variability. The
-    # frontend locks its stepper for these families (FAMILY_DEFAULTS.fixedSteps)
-    # so the value it sends is irrelevant, and the meta below reports the
-    # step count that will actually run.
-    effective_steps = int(vcfg["steps"] if variability else cfg["steps"])
+    base_name, base_entry = resolve_base_model(family, base_model)
+    # The sigma source pins the steps: 8 normally, 9 with variability (the
+    # graph derives the second one from ``Base steps`` + 1). The frontend
+    # locks its stepper for this family (FAMILY_DEFAULTS.fixedSteps) so the
+    # value it sends is irrelevant, and meta reports what will actually run.
+    base_steps = int(base_entry.get("steps", cfg["steps"]))
+    effective_steps = base_steps + 1 if variability else base_steps
     p = _normalize_params(
         prompt=prompt,
         steps=effective_steps,
@@ -693,11 +749,15 @@ def build_qwen21_workflow(
     nodes["Load CLIP"]["inputs"]["type"] = cfg["clip_type"]
     nodes["Load VAE"]["inputs"]["vae_name"] = cfg["vae"]
     branch = (
-        "Chatrlabs Omni Model" if family == "qwen21_omni" else "Qwen Image 2.1 Model"
+        "Chatrlabs Omni Model"
+        if base_entry.get("combo_index") == 1
+        else "Qwen Image 2.1 Model"
     )
-    nodes[branch]["inputs"]["unet_name"] = p["model"] or cfg["model"]
-    nodes["Custom Combo"]["inputs"]["index"] = fcfg["combo_index"]
-    nodes["Custom Combo"]["inputs"]["choice"] = fcfg["combo_choice"]
+    nodes[branch]["inputs"]["unet_name"] = p["model"] or base_entry["file"]
+    nodes["Custom Combo"]["inputs"]["index"] = base_entry.get("combo_index", 0)
+    nodes["Custom Combo"]["inputs"]["choice"] = base_entry.get(
+        "combo_choice", base_name
+    )
 
     _inject_resolution(nodes, p, megapixel, cfg["vae_scale_factor"])
     _inject_variability_conditioning(
@@ -711,15 +771,16 @@ def build_qwen21_workflow(
     _inject_loras(nodes, p)
 
     # Base steps is the STANDARD count; the variability branch derives +1.
-    nodes["Base steps"]["inputs"]["int"] = int(cfg["steps"])
+    nodes["Base steps"]["inputs"]["int"] = base_steps
     nodes["Increase randomness"]["inputs"]["value"] = bool(variability)
     nodes["RandomNoise"]["inputs"]["noise_seed"] = p["seed"]
 
     meta = {
         "family": family,
+        "base_model": base_name,
         "model": nodes[branch]["inputs"]["unet_name"],
         "branch": branch,
-        "combo_index": fcfg["combo_index"],
+        "combo_index": base_entry.get("combo_index", 0),
         "reduced_w": p["reduced_w"],
         "reduced_h": p["reduced_h"],
         "steps": effective_steps,
@@ -745,14 +806,15 @@ def build_variability_workflow(
     seed: int = -1,
     lora_config: str = "[]",
     model: str = "",
+    base_model: str = "",
     initial_conditioning: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into a copy of the high-variability workflow.
 
     Z-Image Turbo and Krea 2 use ``dit_var.json`` (this function); FLUX.2 is
     dispatched to ``_build_flux2_variability_workflow`` because it uses the
-    Flux2Scheduler + SplitSigmas graph, and the Qwen Image 2.1 families to
-    ``build_qwen21_workflow`` (same file as their standard mode, the toggle
+    Flux2Scheduler + SplitSigmas graph, and Qwen Image 2.1 to
+    ``build_qwen21_workflow`` (same file as its standard mode, the toggle
     being a node input). The two-stage sampler technique is fixed in each
     workflow and must NOT be overridden. Only the model stack,
     prompt, resolution, steps, seed, LoRAs, the model override, the initial
@@ -764,10 +826,11 @@ def build_variability_workflow(
     both stages — they split a single 0..N schedule. The LoRA loader feeds
     the second stage only, which is deliberate.
     """
-    if family in QWEN21_FAMILIES:
+    if family == QWEN21_FAMILY:
         return build_qwen21_workflow(
             workflow,
             family=family,
+            base_model=base_model,
             variability=True,
             prompt=prompt,
             aspect_ratio=aspect_ratio,
@@ -789,6 +852,7 @@ def build_variability_workflow(
             seed=seed,
             lora_config=lora_config,
             model=model,
+            base_model=base_model,
             initial_conditioning=initial_conditioning,
         )
     if family not in VARIABILITY_CONFIGS:
@@ -798,6 +862,7 @@ def build_variability_workflow(
         )
     cfg = MODEL_CONFIGS[family]
     vcfg = VARIABILITY_CONFIGS[family]
+    base_name, base_entry = resolve_base_model(family, base_model)
     p = _normalize_params(
         prompt=prompt,
         steps=steps,
@@ -818,7 +883,7 @@ def build_variability_workflow(
     nodes = resolve_variability_workflow(wf)
 
     # Shared trunk: model stack, resolution, gated conditioning and LoRAs.
-    _inject_model_stack(nodes, cfg, p)
+    _inject_model_stack(nodes, cfg, p, base_entry["file"])
     _inject_resolution(nodes, p, megapixel, vcfg["divisible_by"])
     _inject_variability_conditioning(
         nodes, p, initial_conditioning, vcfg["timestep_threshold"]
@@ -832,6 +897,7 @@ def build_variability_workflow(
 
     meta = {
         "family": family,
+        "base_model": base_name,
         "reduced_w": p["reduced_w"],
         "reduced_h": p["reduced_h"],
         "steps": p["steps"],
@@ -856,25 +922,29 @@ def generate_image(
     seed: int = -1,
     lora_config: str = "[]",
     model: str = "",
+    base_model: str = "",
     timeout: float = 120.0,
     variability: bool = False,
     initial_conditioning: str = "",
 ) -> str:
     """Run the Generate workflow and return the output image URL.
 
+    ``base_model`` picks one of the family's checkpoints (name or file; ``""``
+    = the family default) and ``model`` stays the free-form file override.
     ``variability=True`` (the "Increase randomness" advanced option) selects
     the two-stage high-variability workflow for the family: dit_var.json for
-    Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. The Qwen Image 2.1
-    families always use qwen_image_21.json, where the toggle is a node input.
+    Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. Qwen Image 2.1 always
+    uses qwen_image_21.json, where the toggle is a node input.
     ``initial_conditioning`` is the conditioning that replaces the prompt for
     the first timestep slice of that workflow (ignored otherwise).
     """
-    if family in QWEN21_FAMILIES:
+    if family == QWEN21_FAMILY:
         # Both modes share qwen_image_21.json: the toggle is a node input.
         workflow = load_qwen21_workflow()
         wf, meta = build_qwen21_workflow(
             workflow,
             family=family,
+            base_model=base_model,
             variability=variability,
             prompt=prompt,
             aspect_ratio=aspect_ratio,
@@ -897,6 +967,7 @@ def generate_image(
             seed=seed,
             lora_config=lora_config,
             model=model,
+            base_model=base_model,
             initial_conditioning=initial_conditioning,
         )
     else:
@@ -911,6 +982,7 @@ def generate_image(
             seed=seed,
             lora_config=lora_config,
             model=model,
+            base_model=base_model,
         )
     with ComfyClient(settings=settings) as client:
         # preview_method: auto — the sampler decodes its intermediate latent

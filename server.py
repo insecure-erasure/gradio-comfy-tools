@@ -863,6 +863,7 @@ def api_generate(body: dict) -> dict:
             seed=seed,
             lora_config=str(body.get("lora_config", "[]")),
             model=str(body.get("model", "")),
+            base_model=str(body.get("base_model", "")),
             variability=bool(body.get("variability", False)),
             initial_conditioning=str(body.get("initial_conditioning", "")),
         )

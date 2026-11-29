@@ -6,11 +6,13 @@ import pytest
 
 from tools import _common
 from tools.generate import (
+    DEFAULT_BASE_MODELS,
+    FAMILY_BASE_MODELS,
     FAMILY_CONFIGS,
     FAMILY_OPTIONS,
     MAX_STEPS,
     MODEL_CONFIGS,
-    QWEN21_FAMILIES,
+    QWEN21_FAMILY,
     RANDOM_NOISE_SEED_MAX,
     VARIABILITY_CONFIGS,
     VARIABILITY_FAMILY,
@@ -23,6 +25,7 @@ from tools.generate import (
     load_variability_workflow,
     load_workflow,
     normalize_aspect_ratio,
+    resolve_base_model,
     resolve_flux2_variability_workflow,
     resolve_qwen21_workflow,
     resolve_variability_workflow,
@@ -411,9 +414,7 @@ def test_flux2_variability_deep_copy_not_mutating_source(fvwf):
 
 
 def test_variability_family_configs_cover_supported_families():
-    assert set(VARIABILITY_CONFIGS) == {
-        "zimage", "krea2", "flux2", "qwen21", "qwen21_omni"
-    }
+    assert set(VARIABILITY_CONFIGS) == {"zimage", "krea2", "flux2", "qwen21"}
     assert set(VARIABILITY_FAMILIES) == set(VARIABILITY_CONFIGS)
     assert VARIABILITY_FAMILY in VARIABILITY_CONFIGS
 
@@ -425,7 +426,11 @@ def test_family_configs_single_source():
     assert FAMILY_OPTIONS == list(FAMILY_CONFIGS)
 
     for family, cfg in FAMILY_CONFIGS.items():
-        assert MODEL_CONFIGS[family]["model"] == cfg["model"]
+        # "model" is the family's default base model file
+        assert (
+            MODEL_CONFIGS[family]["model"]
+            == cfg["base_models"][cfg["default_base_model"]]["file"]
+        )
         assert MODEL_CONFIGS[family]["text_encoder"] == cfg["text_encoder"]
         assert MODEL_CONFIGS[family]["vae"] == cfg["vae"]
         assert MODEL_CONFIGS[family]["clip_type"] == cfg["clip_type"]
@@ -445,19 +450,15 @@ def test_family_default_steps():
         "krea2": 8,
         "flux2": 6,
         "qwen21": 8,
-        "qwen21_omni": 8,
     }
     assert {f: VARIABILITY_CONFIGS[f]["steps"] for f in VARIABILITY_CONFIGS} == {
         "zimage": 10,
         "krea2": 9,
         "flux2": 7,
         "qwen21": 9,
-        "qwen21_omni": 9,
     }
     # fixed_steps marks the families whose sigma schedule pins the count
-    assert {f for f in MODEL_CONFIGS if MODEL_CONFIGS[f]["fixed_steps"]} == {
-        "qwen21", "qwen21_omni"
-    }
+    assert {f for f in MODEL_CONFIGS if MODEL_CONFIGS[f]["fixed_steps"]} == {"qwen21"}
 
 
 def test_variability_explicit_params(vwf):
@@ -570,25 +571,77 @@ def test_qwen21_resolve_titles(qwf):
 
 
 def test_qwen21_family_configs():
-    assert set(QWEN21_FAMILIES) == {"qwen21", "qwen21_omni"}
-    for family in QWEN21_FAMILIES:
-        cfg = FAMILY_CONFIGS[family]
-        assert cfg["clip_type"] == "qwen_image"
-        assert cfg["text_encoder"] == "qwen3_vl_8b_nvfp4.safetensors"
-        assert cfg["vae"] == "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
-        # The step count is pinned: 8 standard, 9 with variability, and the
-        # graph derives the second one (Base steps + 1) from the first.
-        assert cfg["standard"]["steps"] == 8
-        assert cfg["standard"]["fixed_steps"] is True
-        assert cfg["variability"]["steps"] == cfg["standard"]["steps"] + 1
-        assert cfg["variability"]["divisible_by"] == cfg["standard"]["vae_scale_factor"]
-    # Qwen Image 2.1 is the default base model of the pair (combo index 0).
-    assert FAMILY_CONFIGS["qwen21"]["combo_index"] == 0
-    assert FAMILY_CONFIGS["qwen21_omni"]["combo_index"] == 1
+    """One family, two base models: the checkpoint choice lives inside it."""
+    cfg = FAMILY_CONFIGS[QWEN21_FAMILY]
+    assert FAMILY_BASE_MODELS[QWEN21_FAMILY] == ["Qwen Image 2.1", "Uncensored Omni"]
+    assert DEFAULT_BASE_MODELS[QWEN21_FAMILY] == "Qwen Image 2.1"
+    assert cfg["clip_type"] == "qwen_image"
+    assert cfg["text_encoder"] == "qwen3_vl_8b_nvfp4.safetensors"
+    assert cfg["vae"] == "texture_fix_vae_for_qwen_image_2.1_bf16.safetensors"
+    # The step count is pinned: 8 standard, 9 with variability, and the graph
+    # derives the second one (Base steps + 1) from the first.
+    assert cfg["standard"]["steps"] == 8
+    assert cfg["standard"]["fixed_steps"] is True
+    assert cfg["variability"]["steps"] == cfg["standard"]["steps"] + 1
+    assert cfg["variability"]["divisible_by"] == cfg["standard"]["vae_scale_factor"]
+    # Each checkpoint names the Combo option that switches its model branch
+    # AND its sigma source.
+    combos = {
+        name: (entry["combo_index"], entry["combo_choice"])
+        for name, entry in cfg["base_models"].items()
+    }
+    assert combos == {
+        "Qwen Image 2.1": (0, "Qwen Image 2.1"),
+        "Uncensored Omni": (1, "Uncensored Omni"),
+    }
+
+
+def test_family_base_models_are_well_formed():
+    """Every family declares its checkpoints; a file belongs to one family."""
+    seen: dict[str, str] = {}
+    for family, cfg in FAMILY_CONFIGS.items():
+        models = cfg["base_models"]
+        assert models, f"{family} has no base models"
+        assert cfg["default_base_model"] in models, family
+        assert FAMILY_BASE_MODELS[family] == list(models)
+        for name, entry in models.items():
+            assert entry["file"].endswith(".safetensors"), (family, name)
+            assert entry["file"] not in seen, f"{entry['file']} also in {seen.get(entry['file'])}"
+            seen[entry["file"]] = family
+            # The combo fields travel together (qwen_image_21 only).
+            assert ("combo_index" in entry) == ("combo_choice" in entry)
+
+
+def test_resolve_base_model_by_name_file_and_default():
+    # "" -> family default
+    assert resolve_base_model("qwen21")[0] == "Qwen Image 2.1"
+    assert resolve_base_model("krea2")[0] == "Krea 2"
+    # by display name
+    assert resolve_base_model("qwen21", "Uncensored Omni")[1]["combo_index"] == 1
+    # by file name (what the older `model` override carries)
+    name, entry = resolve_base_model(
+        "qwen21", "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+    )
+    assert (name, entry["combo_index"]) == ("Uncensored Omni", 1)
+    with pytest.raises(GenerateError):
+        resolve_base_model("qwen21", "krea2_turbo_mixed_nvfp4.safetensors")
+    with pytest.raises(GenerateError):
+        resolve_base_model("nope", "")
+    # Cross-family files are rejected by the builders too.
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(
+            load_qwen21_workflow(), base_model="krea2_turbo_mixed_nvfp4.safetensors", prompt="x"
+        )
+    with pytest.raises(GenerateError):
+        build_workflow(
+            load_workflow(), family="krea2",
+            base_model="qwen_image_2.1_turbo_mxfp8_simple.safetensors", prompt="x",
+        )
 
 
 def test_qwen21_build_standard(qwf):
-    built, meta = build_qwen21_workflow(qwf, family="qwen21", prompt="hello", seed=5)
+    built, meta = build_qwen21_workflow(qwf, prompt="hello", seed=5)
+    assert meta["base_model"] == "Qwen Image 2.1"
     assert meta["variability"] is False
     assert meta["steps"] == 8
     assert meta["fixed_steps"] is True
@@ -615,8 +668,9 @@ def test_qwen21_build_standard(qwf):
     assert nodes["Aspect ratio"]["inputs"]["string_b"] == "3"
 
 
-def test_qwen21_omni_branch(qwf):
-    built, meta = build_qwen21_workflow(qwf, family="qwen21_omni", prompt="hi", seed=1)
+def test_qwen21_uncensored_omni_checkpoint(qwf):
+    built, meta = build_qwen21_workflow(qwf, base_model="Uncensored Omni", prompt="hi", seed=1)
+    assert meta["base_model"] == "Uncensored Omni"
     assert meta["model"] == "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
     assert meta["branch"] == "Chatrlabs Omni Model"
     nodes = resolve_qwen21_workflow(built)
@@ -631,10 +685,10 @@ def test_qwen21_omni_branch(qwf):
     )
 
 
-@pytest.mark.parametrize("family", QWEN21_FAMILIES)
-def test_qwen21_variability(qwf, family):
+@pytest.mark.parametrize("base_model", ["Qwen Image 2.1", "Uncensored Omni"])
+def test_qwen21_variability(qwf, base_model):
     built, meta = build_qwen21_workflow(
-        qwf, family=family, variability=True, prompt="hi", seed=9
+        qwf, base_model=base_model, variability=True, prompt="hi", seed=9
     )
     assert meta["variability"] is True
     assert meta["steps"] == 9
@@ -649,12 +703,12 @@ def test_qwen21_variability(qwf, family):
 
 def test_qwen21_steps_parameter_is_ignored(qwf):
     """The sigma schedule pins the count, so the UI value is discarded."""
-    built, meta = build_qwen21_workflow(qwf, family="qwen21", prompt="hi", steps=23)
+    built, meta = build_qwen21_workflow(qwf, prompt="hi", steps=23)
     assert meta["steps"] == 8
     nodes = resolve_qwen21_workflow(built)
     assert nodes["Base steps"]["inputs"]["int"] == 8
     built, meta = build_qwen21_workflow(
-        qwf, family="qwen21", variability=True, prompt="hi", steps=23
+        qwf, variability=True, prompt="hi", steps=23
     )
     assert meta["steps"] == 9
     assert resolve_qwen21_workflow(built)["Base steps"]["inputs"]["int"] == 8
@@ -662,7 +716,7 @@ def test_qwen21_steps_parameter_is_ignored(qwf):
 
 def test_qwen21_model_override_targets_active_branch(qwf):
     built, meta = build_qwen21_workflow(
-        qwf, family="qwen21_omni", prompt="hi", model="custom-mxfp8.safetensors"
+        qwf, base_model="Uncensored Omni", prompt="hi", model="custom-mxfp8.safetensors"
     )
     assert meta["model"] == "custom-mxfp8.safetensors"
     nodes = resolve_qwen21_workflow(built)
@@ -691,7 +745,7 @@ def test_qwen21_conditioning_and_loras(qwf):
 
 def test_qwen21_aspect_ratio_and_megapixel(qwf):
     built, meta = build_qwen21_workflow(
-        qwf, family="qwen21", prompt="hi", aspect_ratio="16:9", megapixel=2.0
+        qwf, prompt="hi", aspect_ratio="16:9", megapixel=2.0
     )
     assert (meta["reduced_w"], meta["reduced_h"]) == (16, 9)
     nodes = resolve_qwen21_workflow(built)
@@ -707,23 +761,24 @@ def test_qwen21_validation(qwf):
     built, meta = build_qwen21_workflow(qwf, prompt="hi")
     assert meta["family"] == "qwen21"
     with pytest.raises(GenerateError):
-        build_qwen21_workflow(qwf, family="zimage", prompt="hi")
+        build_qwen21_workflow(qwf, family="zimage", prompt="hi")  # only qwen21
     with pytest.raises(GenerateError):
-        build_qwen21_workflow(qwf, family="qwen21", prompt="   ")
+        build_qwen21_workflow(qwf, base_model="Uncensored Omni 2", prompt="hi")
     with pytest.raises(GenerateError):
-        build_qwen21_workflow(qwf, family="qwen21", prompt="hi", megapixel=5.0)
+        build_qwen21_workflow(qwf, prompt="   ")
     with pytest.raises(GenerateError):
-        build_qwen21_workflow(qwf, family="qwen21", prompt="hi", aspect_ratio="bogus")
+        build_qwen21_workflow(qwf, prompt="hi", megapixel=5.0)
     with pytest.raises(GenerateError):
-        build_qwen21_workflow(qwf, family="qwen21", prompt="hi", model="../evil.json")
+        build_qwen21_workflow(qwf, prompt="hi", aspect_ratio="bogus")
+    with pytest.raises(GenerateError):
+        build_qwen21_workflow(qwf, prompt="hi", model="../evil.json")
 
 
 def test_qwen21_standard_builder_rejects_qwen_families(qwf):
     from tools.generate import build_workflow
 
-    for family in QWEN21_FAMILIES:
-        with pytest.raises(GenerateError, match="qwen_image_21.json"):
-            build_workflow(qwf, family=family, prompt="hi")
+    with pytest.raises(GenerateError, match="qwen_image_21.json"):
+        build_workflow(qwf, family="qwen21", prompt="hi")
 
 
 def test_qwen21_variability_builder_dispatches(qwf):
@@ -740,7 +795,7 @@ def test_qwen21_variability_builder_dispatches(qwf):
 
 def test_qwen21_deep_copy_not_mutating_source(qwf):
     built, _ = build_qwen21_workflow(
-        qwf, family="qwen21_omni", variability=True, prompt="hi", seed=7
+        qwf, base_model="Uncensored Omni", variability=True, prompt="hi", seed=7
     )
     assert qwf["647:645"]["inputs"]["index"] == 0
     assert qwf["647:645"]["inputs"]["choice"] == "Qwen Image 2.1"
