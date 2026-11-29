@@ -34,7 +34,6 @@ let currentTab = 'generate';
 // on every switch, so we keep the values here, outside the DOM).
 let toolbarValues = {
   genFamily: 'krea2',
-  genBaseModel: '',   // '' = the family's default checkpoint
   vidVersion: 'wan21',
 };
 

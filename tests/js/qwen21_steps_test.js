@@ -11,10 +11,11 @@ const assert = require('assert');
 const DIR = path.join(__dirname, '..', '..', 'static', 'js');
 
 // state.js declares FAMILY_DEFAULTS as a top-level `const` (script-scoped, so
-// it does not reach globalThis) and generate.js reads it: run both as ONE
-// script so the declarations stay in the same scope. Function declarations
-// still land on the global object, which is how the tests call them.
-const src = ['state.js', 'generate.js']
+// it does not reach globalThis) and generate.js/modal.js read it: run the
+// three as ONE script so the declarations stay in the same scope. Function
+// declarations still land on the global object, which is how the tests call
+// them.
+const src = ['state.js', 'generate.js', 'modal.js']
   .map((f) => fs.readFileSync(path.join(DIR, f), 'utf8'))
   .join('\n;\n');
 
@@ -34,9 +35,14 @@ class FakeEl {
 const els = {};
 const el = (id) => els[id] || (els[id] = new FakeEl());
 
-global.document = { getElementById: (id) => el(id) };
+global.document = {
+  getElementById: (id) => el(id),
+  querySelectorAll: () => [],
+  querySelector: () => null,
+};
 global.window = { advancedValues: { generate: {} } };
 global.updatePromptChips = () => {};
+global.fetch = () => Promise.resolve({ ok: false, json: () => ({}) });
 
 vm.runInThisContext(src, { filename: 'state.js+generate.js' });
 
@@ -48,7 +54,6 @@ const test = (name, fn) => tests.push([name, fn]);
 function sync(family, variability) {
   el('genModelFamily').value = family;
   window.advancedValues.generate.variability = !!variability;
-  syncBaseModelSelect();
   syncVariabilitySteps();
   return el('genSteps');
 }
@@ -100,45 +105,41 @@ test('a locked stepper ignores the +/- buttons', () => {
   assert.strictEqual(input.value, '8');
 });
 
-// ── base model (checkpoint) select ────────────────────────────────────────
+// ── base model (checkpoint) in the ⚙️ advanced modal ──────────────────────
 
-test('qwen21 exposes both checkpoints, defaulting to the turbo one', () => {
-  sync('qwen21', false);
-  const sel = el('genBaseModel');
-  assert.notStrictEqual(sel.style.display, 'none');
-  assert.ok(sel.innerHTML.includes('Qwen Image 2.1'));
-  assert.ok(sel.innerHTML.includes('Uncensored Omni'));
-  assert.strictEqual(sel.value, 'Qwen Image 2.1');
-  assert.strictEqual(toolbarValues.genBaseModel, 'Qwen Image 2.1');
+test('qwen21 exposes both checkpoints in the modal, default = turbo one', () => {
+  toolbarValues.genFamily = 'qwen21';
+  const fields = generateFields();
+  // The checkpoint comes BEFORE the free-form model override.
+  assert.strictEqual(fields[0].label, 'Base model');
+  assert.deepStrictEqual(fields[0].options, ['Qwen Image 2.1', 'Uncensored Omni']);
+  assert.strictEqual(fields[0].key, 'base_model');
+  assert.strictEqual(fields[0].default, 'Qwen Image 2.1');
+  assert.strictEqual(fields[1].label, 'Model name');
 });
 
-test('single-checkpoint families hide the select', () => {
-  toolbarValues.genBaseModel = '';
+test('single-checkpoint families have no base model field', () => {
   for (const family of ['krea2', 'zimage', 'flux2']) {
-    sync(family, false);
-    const sel = el('genBaseModel');
-    assert.strictEqual(sel.style.display, 'none', family);
-    assert.strictEqual(sel.innerHTML, '', family);
-    // Nothing is sent: the backend uses the family default checkpoint.
-    assert.strictEqual(sel.value, '', family);
+    toolbarValues.genFamily = family;
+    const labels = generateFields().map((f) => f.label);
+    assert.ok(!labels.includes('Base model'), family);
   }
+  assert.deepStrictEqual(baseModelsFor('krea2'), []);
+  assert.strictEqual(defaultBaseModelFor('krea2'), '');
 });
 
-test('the chosen checkpoint survives a family round-trip', () => {
-  sync('qwen21', false);
-  el('genBaseModel').value = 'Uncensored Omni';
-  onBaseModelChange();
-  assert.strictEqual(toolbarValues.genBaseModel, 'Uncensored Omni');
-  // Coming back from another family keeps the user's pick.
-  sync('krea2', false);
-  sync('qwen21', false);
-  assert.strictEqual(el('genBaseModel').value, 'Uncensored Omni');
+test('the helpers mirror the family config', () => {
+  assert.deepStrictEqual(baseModelsFor('qwen21'), ['Qwen Image 2.1', 'Uncensored Omni']);
+  assert.strictEqual(defaultBaseModelFor('qwen21'), 'Qwen Image 2.1');
+  assert.strictEqual(baseModelsFor('nope').length, 0);
 });
 
-test('a checkpoint from another family falls back to the default', () => {
-  toolbarValues.genBaseModel = 'Krea 2'; // e.g. a stale persisted value
-  sync('qwen21', false);
-  assert.strictEqual(el('genBaseModel').value, 'Qwen Image 2.1');
+test('a checkpoint from another family is never sent to the API', () => {
+  // generateImage() drops a base_model that does not belong to the family:
+  // the same membership test the backend applies.
+  const picked = 'Uncensored Omni';
+  assert.ok(baseModelsFor('qwen21').includes(picked));
+  assert.ok(!baseModelsFor('krea2').includes(picked));
 });
 
 let failed = 0;

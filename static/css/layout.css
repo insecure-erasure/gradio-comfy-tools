@@ -169,10 +169,6 @@
     padding: 4px 8px;
     max-width: 170px;
   }
-  /* Second select of the Generate toolbar (checkpoint within a family) */
-  .tabs-toolbar select.toolbar-base-model {
-    max-width: 130px;
-  }
   .tabs-toolbar select:focus {
     outline: none;
     border-color: var(--accent);

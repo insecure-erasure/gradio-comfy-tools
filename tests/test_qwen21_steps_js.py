@@ -1,9 +1,10 @@
-"""Generate toolbar: locked steps + checkpoint select of the Qwen Image 2.1 family.
+"""Generate tab: locked steps + base model choice of the Qwen Image 2.1 family.
 
-Covers the node unit tests of `syncVariabilitySteps()` / `syncBaseModelSelect()`
-plus the static contract: the frontend `FAMILY_DEFAULTS` must mirror the
-backend `FAMILY_CONFIGS` (same families, same base models), the lock is
-re-asserted on load, and the chosen checkpoint reaches the API.
+Covers the node unit tests of `syncVariabilitySteps()` / `generateFields()`
+(the checkpoint lives in the ⚙️ advanced modal, not in a second toolbar
+dropdown) plus the static contract: the frontend `FAMILY_DEFAULTS` must mirror
+the backend `FAMILY_CONFIGS`, the lock is re-asserted on load, and the chosen
+checkpoint reaches the API as `base_model`.
 """
 
 from __future__ import annotations
@@ -70,13 +71,18 @@ def test_stepper_is_locked_and_reasserted_after_restore():
     assert "FAMILY_DEFAULTS[toolbarValues.genFamily]?.fixedSteps" in main
 
 
-def test_checkpoint_select_is_wired_through_the_api():
+def test_base_model_lives_in_the_advanced_modal():
+    modal = _read("static", "js", "modal.js")
+    # The field is built from the family's checkpoints and saved as base_model.
+    assert "label: 'Base model', type: 'select', key: 'base_model'" in modal
+    assert "mapped[f.key] = values[f.key] || '';" in modal
+    # A static option list is rendered instead of the diffusion-model list.
+    assert "if (f.options) {" in modal
     generate = _read("static", "js", "generate.js")
+    assert "const baseModel = baseModels.includes(adv.base_model || '') ? adv.base_model : '';" in generate
     assert "base_model: baseModel" in generate
-    tabs = _read("static", "js", "tabs.js")
-    assert 'id="genBaseModel"' in tabs
-    assert "onBaseModelChange()" in tabs
-    storage = _read("static", "js", "storage.js")
-    assert "toolbarValues.genBaseModel" in storage
+    # No second toolbar dropdown.
+    assert "genBaseModel" not in _read("static", "js", "tabs.js")
+    assert "genBaseModel" not in _read("static", "js", "state.js")
     server = _read("server.py")
     assert 'base_model=str(body.get("base_model", ""))' in server

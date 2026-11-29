@@ -210,7 +210,7 @@ Precedence: `UI control / global setting  >  workflow default`
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model family dropdown | `family` (zimage / krea2 / flux2 / qwen21) | `Load Diffusion Model`, `Load CLIP`, `Load VAE` (models from the family config) |
-| Base model dropdown (only when the family has several checkpoints) | `base_model` (name or file; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
+| Modal: Base model (only when the family has several checkpoints) | `base_model` (name or file; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
@@ -334,7 +334,7 @@ to avoid that padding.
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model dropdown | `family` (qwen21) | `Load CLIP` / `Load VAE` |
-| Base model dropdown | `base_model` (`Qwen Image 2.1` / `Uncensored Omni`, or the file) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
+| Modal: Base model | `base_model` (`Qwen Image 2.1` / `Uncensored Omni`, or the file) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
 | Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |

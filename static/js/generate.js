@@ -24,9 +24,11 @@ function generateImage() {
   const adv = (window.advancedValues && window.advancedValues.generate) || {};
   const loraConfig = adv.lora || '[]';
   const model = adv.model || '';
-  // Base model (checkpoint) of the family; '' lets the backend use the
-  // family default. Only meaningful for families with several checkpoints.
-  const baseModel = document.getElementById('genBaseModel')?.value || '';
+  // Base model (checkpoint) chosen in ⚙️; '' lets the backend use the
+  // family default. A value left over from another family is dropped here so
+  // the API never receives a checkpoint it cannot run.
+  const baseModels = baseModelsFor(family);
+  const baseModel = baseModels.includes(adv.base_model || '') ? adv.base_model : '';
   // "Increase randomness" only applies to the families whose workflow can be
   // split into two stages (VARIABILITY_FAMILIES, from FAMILY_DEFAULTS).
   const variability = !!adv.variability && VARIABILITY_FAMILIES.includes(family);
@@ -165,9 +167,6 @@ function onModelFamilyChange() {
     window.advancedValues.generate.variability = false;
   }
 
-  // Checkpoint select: options/visibility follow the family
-  syncBaseModelSelect();
-
   // Update steps input (variability mode has its own per-family default)
   syncVariabilitySteps();
   updatePromptChips();
@@ -191,38 +190,18 @@ function onModelFamilyChange() {
   recalcResolution();
 }
 
-// ── Base model (checkpoint) of the active family ──
+// ── Base models (checkpoints) of a family ──
 // A family may group several checkpoints that share the text encoder, VAE and
 // technique (Qwen Image 2.1: the turbo checkpoint and Uncensored Omni). The
-// select is hidden — not removed — when the family has a single one, so the
-// toolbar keeps its shape.
+// choice lives in the ⚙️ advanced modal, so these helpers are shared with
+// modal.js (which builds the field and the options).
 function baseModelsFor(family) {
   return (FAMILY_DEFAULTS[family] || {}).baseModels || [];
 }
 
-function syncBaseModelSelect() {
-  const familyEl = document.getElementById('genModelFamily');
-  const sel = document.getElementById('genBaseModel');
-  if (!familyEl || !sel) return;
-  const models = baseModelsFor(familyEl.value);
-  const defaults = FAMILY_DEFAULTS[familyEl.value] || {};
-  // A checkpoint picked for ANOTHER family (or a stale persisted value) is
-  // ignored; the default of the active family wins.
-  const keep = models.includes(toolbarValues.genBaseModel) ? toolbarValues.genBaseModel : '';
-  sel.innerHTML = models.map(m => `<option value="${m}">${m}</option>`).join('');
-  sel.value = keep || defaults.defaultBaseModel || models[0] || '';
-  sel.style.display = models.length > 1 ? '' : 'none';
-  // Only remember a pick that belongs to this family, so a round-trip
-  // through a single-checkpoint family does not lose it (generateImage reads
-  // the select itself, which is empty for those).
-  if (models.length > 1) toolbarValues.genBaseModel = sel.value;
-}
-
-// Picking a checkpoint only changes what the backend loads (and, for the
-// Qwen family, its sigma source): no step/resolution recalculation needed.
-function onBaseModelChange() {
-  const sel = document.getElementById('genBaseModel');
-  if (sel) toolbarValues.genBaseModel = sel.value;
+function defaultBaseModelFor(family) {
+  const defaults = FAMILY_DEFAULTS[family] || {};
+  return defaults.defaultBaseModel || (defaults.baseModels || [])[0] || '';
 }
 
 // Steps default for the active family, taking the variability workflow's own

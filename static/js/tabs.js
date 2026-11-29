@@ -170,9 +170,7 @@ function renderToolbar(tab) {
     html += `<div class="toolbar-model"><label>Model</label>
       <select id="genModelFamily" onchange="onModelFamilyChange(); savePersistedState()">
         ${familyOptions}
-      </select>
-      <select id="genBaseModel" class="toolbar-base-model" title="Base model"
-              onchange="onBaseModelChange(); savePersistedState()" style="display:none"></select></div>
+      </select></div>
       <button class="btn-gear-inline" onclick="openAdvancedModal()" title="Advanced parameters">⚙️</button>
       <button class="btn-reset" onclick="resetGenerate()" title="Reset">↺</button>
       <button class="btn-reset btn-trash" onclick="trashCurrentTab()" title="Clear gallery">🗑️</button>`;
@@ -204,8 +202,6 @@ function renderToolbar(tab) {
   // restore persisted selections
   if (tab === 'generate' && document.getElementById('genModelFamily')) {
     document.getElementById('genModelFamily').value = toolbarValues.genFamily;
-    // Fills/hides the checkpoint select for the restored family.
-    if (typeof syncBaseModelSelect === 'function') syncBaseModelSelect();
   }
   if (tab === 'video' && document.getElementById('videoModelVersion')) {
     document.getElementById('videoModelVersion').value = toolbarValues.vidVersion;

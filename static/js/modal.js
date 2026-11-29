@@ -83,10 +83,22 @@ function videoFields() {
 // (VARIABILITY_FAMILIES: Z-Image Turbo, Krea 2, FLUX.2, Qwen Image 2.1); for
 // the rest the option is hidden entirely.
 function generateFields() {
-  const fields = [
+  const family = toolbarValues.genFamily;
+  const baseModels = typeof baseModelsFor === 'function' ? baseModelsFor(family) : [];
+  const fields = [];
+  // Checkpoint of the family (only when it has more than one: Qwen Image 2.1
+  // ships the turbo checkpoint and Uncensored Omni).
+  if (baseModels.length > 1) {
+    fields.push({
+      label: 'Base model', type: 'select', key: 'base_model',
+      options: baseModels,
+      default: (FAMILY_DEFAULTS[family] || {}).defaultBaseModel || baseModels[0],
+    });
+  }
+  fields.push(
     { label: 'Model name', type: 'select', key: 'model', placeholder: 'Default from model family (e.g. zImageTurbo-mxfp8.safetensors)' },
     { label: 'LoRA config', type: 'lora', path: 'main' },
-  ];
+  );
   if (VARIABILITY_FAMILIES.includes(toolbarValues.genFamily)) {
     fields.push({ label: 'Increase randomness', type: 'checkbox', key: 'variability', onchange: 'onVariabilityToggle(this)' });
     fields.push({ type: 'text', key: 'initial_conditioning', placeholder: 'initial conditioning', disabled: true });
@@ -124,13 +136,25 @@ function flattenFields(fields) {
 function renderField(f) {
   if (f.type === 'select') {
     // Model/diffusion dropdown, populated from ComfyUI /models/diffusion_models
-    // Label sits BESIDE the dropdown (row) to save vertical space.
-    const opts = diffusionModels.map(m =>
-      `<option value="${esc(m)}">${esc(m)}</option>`
-    ).join('');
+    // — or, when the field carries `options`, from that static list (a family's
+    // base models). Label sits BESIDE the dropdown (row) to save vertical space.
+    let opts;
+    if (f.options) {
+      opts = f.options.map((name, i) => {
+        // The family default is pre-selected; a saved value overrides it below.
+        const isDefault = (f.default
+          ? name === f.default
+          : i === 0);
+        return `<option value="${esc(name)}"${isDefault ? ' selected' : ''}>${esc(name)}</option>`;
+      }).join('');
+    } else {
+      opts = diffusionModels.map(m =>
+        `<option value="${esc(m)}">${esc(m)}</option>`
+      ).join('');
+    }
     return `<div class="field field-row-label" data-key="${f.key || ''}"><label>${f.label}</label>`
       + `<select class="modal-model-select" data-key="${f.key || ''}" data-path="${f.path || 'main'}">`
-      + `<option value="">— default —</option>${opts}</select>`
+      + `${f.options ? '' : '<option value="">— default —</option>'}${opts}</select>`
       + `</div>`;
   }
   if (f.type === 'lora') {
@@ -323,6 +347,8 @@ function saveAdvanced() {
         mapped.lora = mapped.loraSets[path];
       } else if (f.type === 'select') {
         if (label === 'Model name') mapped.model = values['model'] || values[label] || '';
+        // Base model of the family ('' = the backend default checkpoint).
+        else if (f.key) mapped[f.key] = values[f.key] || '';
       } else if (f.type === 'textarea') {
         if (label === 'Negative prompt') mapped.negative = values['negative'] || values[label] || '';
       } else if (f.type === 'checkbox') {
