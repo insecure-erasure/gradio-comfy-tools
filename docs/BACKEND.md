@@ -209,7 +209,7 @@ Precedence: `UI control / global setting  >  workflow default`
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model family dropdown | `family` (zimage / krea2 / flux2) | `Load Diffusion Model`, `Load CLIP`, `Load VAE` (models from the family config) |
+| Model family dropdown | `family` (zimage / krea2 / flux2 / qwen21 / qwen21_omni) | `Load Diffusion Model`, `Load CLIP`, `Load VAE` (models from the family config) |
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
@@ -218,9 +218,14 @@ Precedence: `UI control / global setting  >  workflow default`
 | LoRAs (advanced modal: `LoRA config (JSON)`) | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar) | `prompt` | `Prompt` → `CLIP Text Encode (Prompt)` |
 | Modal: Model name | `model` (.safetensors, overrides the family default) | `Load Diffusion Model` |
-| Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead (see below) |
+| Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; the Qwen Image 2.1 pair always runs `qwen_image_21.json`, where the toggle is a node input (see below) |
 
 Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `Switch (SIGMAS)`, `VAE Decode`; output: `Random Preview Image`.
+
+**Qwen Image 2.1 / Chatrlabs Omni** (`qwen21`, `qwen21_omni`) do NOT use
+`smart_generate_image.json`: both modes run `workflows/qwen_image_21.json`, a
+single graph with two checkpoints and an `Increase randomness` input. See
+"qwen_image_21 mapping" below.
 
 **Family config** (single source: `FAMILY_CONFIGS` in `tools/generate.py`;
 `MODEL_CONFIGS` is the derived standard view):
@@ -230,6 +235,8 @@ Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `S
 | Z-Image Turbo | zImageTurbo-mxfp8.safetensors | qwen3_4b_instruct_2507_mxfp8 | Z-Image_half_natural_vae | 16 | 1.0 | 9 | euler | simple |
 | Krea 2 | krea2_turbo_mixed_nvfp4 | qwen3_vl_4b_instruct_mxfp8 | qwen_image_vae | 16 | 1.0 | 8 | euler | simple |
 | FLUX.2 Klein | flux-2-klein-9b-nvfp4 | qwen_3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
+| Qwen Image 2.1 | qwen_image_2.1_turbo_mxfp8_simple | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
+| Uncensored Omni | qwen-image-2.1-step90000-MXFP8-simple (+ omni turbo LoRA) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
 
 `steps` accepts **1–50** (`MIN_STEPS` / `MAX_STEPS`). The ceiling covers
 undistilled checkpoints: FLUX.2 \[klein] Base is not step-distilled and BFL
@@ -238,7 +245,15 @@ The GUI's `👣 Steps` stepper uses the same bounds (`MIN_GEN_STEPS` /
 `MAX_GEN_STEPS` in `static/js/state.js`), so a value the user can pick reaches
 the workflow unchanged.
 
-**Increase randomness (Z-Image Turbo / Krea 2 / FLUX.2)**
+**Exceptions — `fixed_steps`.** The Qwen Image 2.1 pair pins its step count
+(8, or 9 with `Increase randomness`) because the schedule depends on it: the
+turbo branch's `ManualSigmas` list *is* the schedule and silently overrides
+whatever number reaches the graph. `FAMILY_CONFIGS[...]["standard"]
+["fixed_steps"]` (mirrored in `MODEL_CONFIGS` and in the frontend
+`FAMILY_DEFAULTS.fixedSteps`) makes the GUI lock the 👣 stepper and the builder
+discard the requested `steps`, so the UI never shows a value that will not run.
+
+**Increase randomness (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1)**
 
 When the advanced checkbox is on (and the family supports it), the request
 builds a two-stage variability workflow instead of `smart_generate_image.json`
@@ -254,6 +269,12 @@ builds a two-stage variability workflow instead of `smart_generate_image.json`
   shift 2.5). Stage 2 continues from stage 1's latent with `DisableNoise`, so
   it follows the same schedule without adding new noise. Stage 1 uses the
   timestep-gated conditioning exactly like `dit_var.json`.
+- **Qwen Image 2.1 / Uncensored Omni** → `workflows/qwen_image_21.json`,
+  the SAME file as their standard mode (the toggle is a `PrimitiveBoolean`
+  input, not a different workflow). Stage 1 takes one step from the split
+  schedule, stage 2 continues from its latent with `DisableNoise`; with the
+  toggle off, `SplitSigmas(step=0)` leaves stage 1 with no step to run, so
+  stage 2 samples the whole schedule from the empty latent.
 
 Removing the prompt's lock on the very first step makes the seed change the
 image far more than the single-stage workflow. Per-family knobs
@@ -265,6 +286,8 @@ view):
 | Z-Image Turbo | `dit_var.json` | zImageTurbo-mxfp8 / qwen3_4b_instruct_2507_mxfp8 / Z-Image_half_natural_vae | 10 | 0.105 | 16 |
 | Krea 2 | `dit_var.json` | krea2_turbo_mixed_nvfp4 / qwen3_vl_4b_instruct_mxfp8 / qwen_image_vae | 9 | 0.112 | 16 |
 | FLUX.2 Klein | `flux2_var.json` | flux-2-klein-9b-nvfp4 / qwen_3_8b_nvfp4 / flux2-vae-small-bf16 | 7 | 0.13 | 16 |
+| Qwen Image 2.1 | `qwen_image_21.json` | qwen_image_2.1_turbo_mxfp8_simple / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
+| Uncensored Omni | `qwen_image_21.json` | qwen-image-2.1-step90000-MXFP8-simple + omni turbo LoRA / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
 
 Why 16: the official Krea-2 inference code aligns width/height to a multiple
 of 16 (Qwen-Image VAE 8× × Krea-2 patch size 2), and FLUX.2 uses a 16× VAE
@@ -301,6 +324,22 @@ to avoid that padding.
 | Model name | `model` | `Load Diffusion Model` |
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (used by stage 1) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.13 |
+
+**qwen_image_21 mapping** (Qwen Image 2.1 / Uncensored Omni, both modes):
+
+| UI control | Backend parameter | Workflow node (title) |
+|---|---|---|
+| Model dropdown | `family` (qwen21 / qwen21_omni) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni` (model switch) **and** `Qwen Image 2.1 / Chatrlabs Omni` (sigma switch) |
+| Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
+| AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
+| MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |
+| Steps | **ignored** (`fixed_steps`) | `Base steps` = 8 always; the toggle's `Math Int (+1)` derives 9 for the Omni sigma node. The turbo branch's sigmas come from `ManualSigmas` and ignore it |
+| Seed + 🎲 | `seed` | `RandomNoise` (shared by both stages) |
+| LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (feeds stage 2 only — deliberate, same as the other variability workflows) |
+| Model name | `model` | the ACTIVE branch only: `Qwen Image 2.1 Model` or `Chatrlabs Omni Model` |
+| Modal: Increase randomness | `variability` | `Increase randomness` (`593`) → split step 0/1, `ManualSigmas` pair, Omni step count, stage-2 latent and stage-2 noise |
+| Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (same timestep-gated `ConditioningCombine` as `dit_var.json`) |
+| — (per family) | — | `ConditioningTimestepThreshold`: 0.11 |
 
 FLUX.2 writes the seed to `RandomNoise.noise_seed` and preserves the full
 uint64 range. Every tool preserves the max of its target node (uint64 for
@@ -578,6 +617,7 @@ seed as a string (JSON numbers would lose precision in the browser).
 |---|---|---|---|
 | `smart_generate_image.json` | `RandomNoise` | `noise_seed` | uint64 (`2^64−1`) |
 | `dit_var.json` | `KSampler (Advanced) 1` | `noise_seed` | uint64 |
+| `qwen_image_21.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `flux2_var.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `edit_image.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `face_swap.json` | `RandomNoise` | `noise_seed` | uint64 |
@@ -589,6 +629,9 @@ Notes:
   keeps `noise_seed=0` with `add_noise: disable`.
 - `flux2_var.json` injects into `RandomNoise` (stage 1); stage 2 uses
   `DisableNoise` and has no seed.
+- `qwen_image_21.json` has a single `RandomNoise` shared by both stages, so
+the seed reaches both; with `Increase randomness` on, stage 2 switches to
+`DisableNoise` and continues the stage-1 latent.
 - Video uses one `EasySeed` node whose output feeds both KSamplers (wan22) or
   the single sampler (wan21).
 - The frontend keeps seeds as **decimal strings** and parses/validates them
