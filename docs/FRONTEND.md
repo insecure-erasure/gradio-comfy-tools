@@ -200,6 +200,7 @@ Toolbar (nav): Model dropdown + ⚙️ + ↺.
 | FLUX.2 Klein | FLUX.2 Klein | 6 | 16 |
 | Z-Image Turbo | Z-Image Turbo | 9 | 16 |
 | Qwen Image 2.1 | Qwen Image 2.1 (default) · Uncensored Omni | 8 (locked) | 16 |
+| MOSS Image | MOSS Image SFT (default) · MOSS Image SFT Clear · Kromoss BF16 · Kromoss MXFP8 | 8 | 16 |
 
 With **Increase randomness** enabled the step budget and rounding come from
 the variability config instead: Z-Image Turbo 10 steps / 16, Krea 2 9 steps /
@@ -213,13 +214,20 @@ options are built from that object; `tabs.js` no longer carries
 API, which owns the family/base-model definition.
 
 **Two levels, one dropdown each.** The toolbar's *Model* dropdown selects the
-**family** (Krea 2, FLUX.2 Klein, Z-Image Turbo, Qwen Image 2.1). Inside the ⚙️
+**family** (Krea 2, FLUX.2 Klein, Z-Image Turbo, Qwen Image 2.1, MOSS Image). Inside the ⚙️
 advanced modal, **Model** lists **only the checkpoints of that family that
 ComfyUI actually has installed** — real filenames, fetched from
 `/api/diffusion-models?family=<family>` (cached per family, refreshed on each
 open). The family default is pre-selected; `missing` entries (declared but not
 installed) raise a warning toast, and a family with nothing installed disables
 the select with an explicit message instead of offering a broken choice.
+
+MOSS Image adds a second scoped dropdown in ⚙️: **Text encoder** (Qwen 3.5
+9B / Qwen 3.5 4B, default 4B). Its value is sent as `text_encoder` only for
+that family (the same rule as `base_model`), and the backend maps it to the
+graph's `Custom Combo` index. The options come from the family API payload
+(`text_encoders` + `default_text_encoder`), with `FAMILY_DEFAULTS.moss` as
+an offline mirror.
 
 The value is the exact filename, stored as `base_model` **together with
 `base_family`**, and `generateImage()` only sends it while that family is the
@@ -710,7 +718,7 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
 
 | Tab | Fields |
 |---|---|
-| Generate | **`Model`** (the family's checkpoints, dropdown fed by `/api/diffusion-models?family=...`) · LoRA editor · `Increase randomness` (checkbox, rendered for every family in `VARIABILITY_FAMILIES`: Z-Image Turbo, Krea 2, FLUX.2 and Qwen Image 2.1) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
+| Generate | **`Model`** (the family's checkpoints, dropdown fed by `/api/diffusion-models?family=...`) · **`Text encoder`** (MOSS Image only: Qwen 3.5 9B / Qwen 3.5 4B, from the same family payload; the 4B encoder is the default) · LoRA editor · `Increase randomness` (checkbox, rendered for every family in `VARIABILITY_FAMILIES`: Z-Image Turbo, Krea 2, FLUX.2 and Qwen Image 2.1 — never for MOSS) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
 | Edit | **`Model`** (same family-scoped list as Generate) · LoRA editor |
 | Upscale | *(none)* |
 | Video (wan21) | `Diffusion model` (dropdown) · LoRA editor · `Negative prompt` (bottom) |
@@ -726,7 +734,7 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
   content width and the modal-wide `input[type=text] { width: 100% }`
   would otherwise expand the strength field, overlapping the −/+ buttons.
   Dropdowns list ONLY the LoRAs **whose directory matches the model
-  context** (`zit/`, `flux2/`, `krea2/`, `wan21/`, `wan22/` via
+  context** (`zit/`, `flux2/`, `krea2/`, `qwen21/`, `moss/`, `wan21/`, `wan22/` via
   `loraDirForContext()`) — a STRICT filter, not a priority sort: LoRAs
   trained for another model family are excluded entirely (injecting them
   would silently produce garbage). All

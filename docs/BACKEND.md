@@ -211,8 +211,9 @@ Precedence: `UI control / global setting  >  workflow default`
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model family dropdown (Krea 2 / FLUX.2 Klein / Z-Image Turbo / Qwen Image 2.1) | `family` (zimage / krea2 / flux2 / qwen21) | `Load CLIP`, `Load VAE` (from the family config) |
+| Model family dropdown (Krea 2 / FLUX.2 Klein / Z-Image Turbo / Qwen Image 2.1 / MOSS Image) | `family` (zimage / krea2 / flux2 / qwen21 / moss) | `Load CLIP`, `Load VAE` (from the family config; MOSS uses its own graph) |
 | Modal: **Model** — the family's checkpoints that are installed on ComfyUI | `base_model` (exact filename; `""` = family default) | `Load Diffusion Model` / the Qwen branch UNET + its `Custom Combo` index |
+| Modal: **Text encoder** (MOSS Image only) | `text_encoder` (display name or exact file; `""` = family default) | `Custom Combo` (index 0/1) → `TwoWaySwitch` → the 9B `CLIPLoader` or the 4B one + `MOSSSmallerEncoderAdapter` |
 | W/H readonly (auto) | `megapixel` + `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
@@ -228,6 +229,10 @@ Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `S
 **Qwen Image 2.1** (`qwen21`) does NOT use `smart_generate_image.json`: both
 modes run `workflows/qwen_image_21.json`, a single graph with TWO checkpoints
 and an `Increase randomness` input. See "qwen_image_21 mapping" below.
+
+**MOSS Image** (`moss`) also has its own single-stage graph,
+`workflows/moss_t2i.json`. It carries four checkpoints and a selectable text
+encoder; `generate_image()` dispatches it to `build_moss_workflow`.
 
 **A family groups the checkpoints that can run its workflow**:
 `FAMILY_CONFIGS[family]["base_models"]` maps a display name to the model file
@@ -249,12 +254,22 @@ files that are not installed, so the UI can warn instead of silently falling
 back. The Generate tab sends `base_model` (exact file) together with its
 `family`; `model` (a raw file) stays an API/CLI escape hatch.
 
+**Text encoders.** MOSS Image is the only family with more than one encoder:
+`FAMILY_CONFIGS["moss"]["text_encoders"]` maps a display name to its file and
+the graph's `Custom Combo` index/choice; `default_text_encoder` is the one
+used when the request leaves it empty. `resolve_text_encoder()` accepts the
+display name or the file and rejects an encoder from another family. The
+family-scoped endpoint adds `text_encoders` + `default_text_encoder` to its
+payload (the other families' payload is unchanged), and the ⚙️ **Text
+encoder** select shows those names.
+
 | Family | Checkpoints (`base_models`) | Text encoder | VAE | vae_scale | cfg | steps | sampler | scheduler |
 |---|---|---|---|---|---|---|---|---|
 | Z-Image Turbo | `Z-Image Turbo` → zImageTurbo-mxfp8 | qwen3_4b_instruct_2507_mxfp8 | Z-Image_half_natural_vae | 16 | 1.0 | 9 | euler | simple |
 | Krea 2 | `Krea 2` → krea2_turbo_mixed_nvfp4 | qwen3_vl_4b_instruct_mxfp8 | qwen_image_vae | 16 | 1.0 | 8 | euler | simple |
 | FLUX.2 Klein | `FLUX.2 Klein` → flux-2-klein-9b-nvfp4 | qwen_3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
 | Qwen Image 2.1 | `Qwen Image 2.1` → qwen_image_2.1_turbo_mxfp8_simple (combo 0) · `Uncensored Omni` → qwen-image-2.1-step90000-MXFP8-simple + omni turbo LoRA (combo 1) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
+| MOSS Image | `MOSS Image SFT` → moss_image_sft_mxfp8_simple (default) · `MOSS Image SFT Clear` → moss_image_sft_clear_mxfp8 · `Kromoss BF16` → kromoss_bf16 · `Kromoss MXFP8` → kromoss_mxfp8_simple | **selectable**: Qwen 3.5 4B + adapter (default) / Qwen 3.5 9B | flux2-vae-small-bf16 | 16 | 1.0 | 8 | euler | simple |
 
 `steps` accepts **1–50** (`MIN_STEPS` / `MAX_STEPS`). The ceiling covers
 undistilled checkpoints: FLUX.2 \[klein] Base is not step-distilled and BFL
@@ -382,6 +397,27 @@ FLUX.2 writes the seed to `RandomNoise.noise_seed` and preserves the full
 uint64 range. Every tool preserves the max of its target node (uint64 for
 RandomNoise/KSampler, `2^50` for EasySeed, uint32 for SeedVR2). Stage 2 uses
 `DisableNoise`, so it has no seed of its own.
+
+**moss_t2i mapping** (MOSS Image — single-stage, no `Increase randomness`):
+
+| UI control | Backend parameter | Workflow node (title) |
+|---|---|---|
+| Model dropdown | `family` (moss) | `Load VAE` / `Load CLIP (Qwen 3.5 9B)` / `Load CLIP (Qwen 3.5 4B)` |
+| Modal: **Model** | `base_model` (exact filename) | `Load Diffusion Model` |
+| Modal: **Text encoder** | `text_encoder` (name or file) | `Custom Combo` (index/choice) → `Math Int (+1)` → `Qwen 3.5 selector` (`TwoWaySwitch`) |
+| Prompt | `prompt` | `Input prompt` (primitive) → `Positive Prompt` / `Negative Prompt` |
+| AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`) |
+| MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Flux 2 Latent` |
+| 👣 Steps | `steps` (1–50; 0 = 8) | `KSampler.steps` |
+| Seed + 🎲 | `seed` (uint64) | `KSampler.seed` |
+| LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (its `moss/` directory is the LoRA filter) |
+| *(API/CLI only)* free-form model file | `model` | `Load Diffusion Model` |
+| — (fixed in JSON) | — | CFG 1, euler/simple, `SkipLayerGuidanceDiTSimple`; the negative prompt stays in the graph and is zeroed by `Conditioning Zero Out` |
+
+Unlike Qwen's `ImpactSwitch`, MOSS uses `TwoWaySwitch`: ComfyUI evaluates
+both inputs, so whichever encoder is selected, both CLIP files must exist on
+the server (they are the same family assets). `variability` is rejected for
+this family (`400`).
 
 The sampler/scheduler/shift/cfg and the model routing (stage 1 uses the raw
 UNET, stage 2 the LoRA-adjusted one) are **fixed by the technique** and are

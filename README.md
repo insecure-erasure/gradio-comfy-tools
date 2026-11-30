@@ -88,7 +88,9 @@ least one edge > 0) forces 0.5; Face swap defaults to 0.
   URL and results URL) and the prompt-refiner settings (Refiner URL,
   **model selector** and system prompt for the 🪄 button).
 - **⚙️** (per tab): advanced options — model, LoRAs, video negative prompt.
-  In **Generate**, `Increase randomness` (Z-Image Turbo, Krea 2 and FLUX.2)
+  In **Generate**, the MOSS Image family adds a **Text encoder** dropdown
+  (Qwen 3.5 4B + adapter — default — or Qwen 3.5 9B), and
+  `Increase randomness` (Z-Image Turbo, Krea 2 and FLUX.2)
   switches to a two-stage workflow that makes the seed affect the image much
   more; below it, `Initial conditioning` optionally sets the text conditioning
   used on the first sampler step (enabled only while the checkbox is on).

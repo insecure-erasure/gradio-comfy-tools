@@ -23,6 +23,12 @@ is evaluated: the inactive UNET + LoRA branch is never loaded (ComfyUI still
 validates both files). The sigma schedule pins the step count (8 normally, 9
 with variability), so the user ``steps`` value is ignored for this family.
 
+``moss_t2i.json`` is the MOSS-Image family graph. It is single-stage (KSampler)
+and carries its own text-encoder selector: a ``Custom Combo`` (Qwen 3.5 9B /
+4B) feeds a ``TwoWaySwitch`` that picks the matching ``CLIPLoader`` -- the 4B
+branch goes through ``MOSSSmallerEncoderAdapter``. ``build_moss_workflow``
+writes the chosen base checkpoint and text encoder into that graph.
+
 ``FAMILY_CONFIGS`` is the single source of truth for the family data.
 ``MODEL_CONFIGS`` and ``VARIABILITY_CONFIGS`` are derived views kept for
 compatibility. ``vae_scale_factor`` is 16 for every family here so the
@@ -44,12 +50,15 @@ from tools._common import WorkflowError
 
 WORKFLOW_FILE = "workflows/smart_generate_image.json"
 QWEN21_WORKFLOW_FILE = "workflows/qwen_image_21.json"
+MOSS_WORKFLOW_FILE = "workflows/moss_t2i.json"
 VARIABILITY_FAMILY = "zimage"  # default family for variability mode
 # A family groups the checkpoints that share a text encoder, VAE, clip type
 # and sampling technique; ``base_models`` lists the files that belong to it.
 # The Qwen Image 2.1 family carries two of them and the graph's ``Custom
-# Combo`` selects between their model/sigma branches.
+# Combo`` selects between their model/sigma branches. MOSS-Image carries
+# several checkpoints too, plus a selectable text encoder (``text_encoders``).
 QWEN21_FAMILY = "qwen21"
+MOSS_FAMILY = "moss"
 
 # Single source of truth for the Generate families. ``base_models`` lists the
 # checkpoints that belong to the family (display name -> file, plus the
@@ -168,6 +177,44 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "divisible_by": 16,
         },
     },
+    # MOSS-Image: several checkpoints share the same architecture, VAE and
+    # text encoders. The graph exposes a Custom Combo that switches between
+    # the full Qwen 3.5 9B encoder and the 4B encoder + adapter; the default
+    # (4B) mirrors the saved workflow. Single-stage, so no variability entry.
+    "moss": {
+        "base_models": {
+            "MOSS Image SFT": {"file": "moss_image_sft_mxfp8_simple.safetensors"},
+            "MOSS Image SFT Clear": {"file": "moss_image_sft_clear_mxfp8.safetensors"},
+            "Kromoss BF16": {"file": "kromoss_bf16.safetensors"},
+            "Kromoss MXFP8": {"file": "kromoss_mxfp8_simple.safetensors"},
+        },
+        "default_base_model": "MOSS Image SFT",
+        "text_encoder": "Qwen3.5-4B_int8_convrot.safetensors",
+        "text_encoders": {
+            "Qwen 3.5 9B": {
+                "file": "qwen35_9b_nvfp4_mxfp8.safetensors",
+                "combo_index": 0,
+                "combo_choice": "Qwen 3.5 9B",
+            },
+            "Qwen 3.5 4B": {
+                "file": "Qwen3.5-4B_int8_convrot.safetensors",
+                "combo_index": 1,
+                "combo_choice": "Qwen 3.5 4B",
+            },
+        },
+        "default_text_encoder": "Qwen 3.5 4B",
+        "vae": "flux2-vae-small-bf16.safetensors",
+        "clip_type": "moss_image",
+        "standard": {
+            "vae_scale_factor": 16,
+            "cfg": 1.0,
+            "steps": 8,
+            "sampler": "euler",
+            "scheduler": "simple",
+            "sigma_selector_index": 1,
+            "fixed_steps": False,
+        },
+    },
 }
 
 # Derived views with the same shapes/keys as the previous hand-written dicts.
@@ -200,11 +247,13 @@ VARIABILITY_CONFIGS: dict[str, dict[str, Any]] = {
         "divisible_by": cfg["variability"]["divisible_by"],
     }
     for family, cfg in FAMILY_CONFIGS.items()
+    if "variability" in cfg
 }
 
 VARIABILITY_WORKFLOW_FILES: dict[str, str] = {
     family: cfg["variability"]["workflow"]
     for family, cfg in FAMILY_CONFIGS.items()
+    if "variability" in cfg
 }
 
 # Base models per family (names as shown in the UI), and the default one.
@@ -213,6 +262,15 @@ FAMILY_BASE_MODELS: dict[str, list[str]] = {
 }
 DEFAULT_BASE_MODELS: dict[str, str] = {
     family: cfg["default_base_model"] for family, cfg in FAMILY_CONFIGS.items()
+}
+
+# Text encoders per family (names as shown in the advanced modal; empty for
+# the families whose graph hardcodes a single encoder), and the default one.
+FAMILY_TEXT_ENCODERS: dict[str, list[str]] = {
+    family: list(cfg.get("text_encoders", {})) for family, cfg in FAMILY_CONFIGS.items()
+}
+DEFAULT_TEXT_ENCODERS: dict[str, str] = {
+    family: cfg.get("default_text_encoder", "") for family, cfg in FAMILY_CONFIGS.items()
 }
 
 FAMILY_OPTIONS = list(FAMILY_CONFIGS.keys())
@@ -246,6 +304,11 @@ def load_qwen21_workflow() -> dict[str, dict]:
     return _common.load_workflow_json(QWEN21_WORKFLOW_FILE)
 
 
+def load_moss_workflow() -> dict[str, dict]:
+    """Load the MOSS-Image text-to-image graph (with its TE selector)."""
+    return _common.load_workflow_json(MOSS_WORKFLOW_FILE)
+
+
 def resolve_base_model(family: str, base_model: str = "") -> tuple[str, dict[str, Any]]:
     """Pick one of ``family``'s base models by name (or by file name).
 
@@ -270,6 +333,35 @@ def resolve_base_model(family: str, base_model: str = "") -> tuple[str, dict[str
     raise GenerateError(
         f"Base model {base_model!r} does not belong to family {family!r}; "
         f"options: {list(models)}"
+    )
+
+
+def resolve_text_encoder(family: str, text_encoder: str = "") -> tuple[str, dict[str, Any]]:
+    """Pick one of ``family``'s text encoders by name (or by file name).
+
+    ``""`` means the family default. Families that hardcode a single encoder
+    have no ``text_encoders`` map and only accept ``""``. Raises
+    GenerateError when the requested encoder does not belong to the family.
+    """
+    try:
+        cfg = FAMILY_CONFIGS[family]
+    except KeyError:
+        raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}") from None
+    encoders = cfg.get("text_encoders") or {}
+    if not text_encoder:
+        default = cfg.get("default_text_encoder", "")
+        if not default:
+            return "", {"file": cfg["text_encoder"]}
+        return default, encoders[default]
+    if text_encoder in encoders:
+        return text_encoder, encoders[text_encoder]
+    # Accept the encoder FILE too (the API may carry a filename).
+    for name, entry in encoders.items():
+        if entry["file"] == text_encoder:
+            return name, entry
+    raise GenerateError(
+        f"Text encoder {text_encoder!r} does not belong to family {family!r}; "
+        f"options: {list(encoders)}"
     )
 
 
@@ -378,6 +470,27 @@ def resolve_qwen21_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
         "Base steps",
         "Increase randomness",
         "RandomNoise",
+        "Random Preview Image",
+    ])
+
+
+def resolve_moss_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
+    """Resolve the moss_t2i.json nodes by title.
+
+    The two CLIP loaders have distinct titles because both belong to the TE
+    selector (the inactive branch is kept intact).
+    """
+    return _resolve_nodes(workflow, [
+        "Load Diffusion Model",
+        "Load VAE",
+        "Load CLIP (Qwen 3.5 9B)",
+        "Load CLIP (Qwen 3.5 4B)",
+        "Custom Combo",
+        "Flux Resolution Calc",
+        "Aspect ratio",
+        "Input prompt",
+        "Power Lora Loader (rgthree)",
+        "KSampler",
         "Random Preview Image",
     ])
 
@@ -573,6 +686,11 @@ def build_workflow(
         raise GenerateError(
             f"Family {family!r} uses {QWEN21_WORKFLOW_FILE}; call "
             "build_qwen21_workflow (generate_image dispatches it for you)"
+        )
+    if family == MOSS_FAMILY:
+        raise GenerateError(
+            f"Family {family!r} uses {MOSS_WORKFLOW_FILE}; call "
+            "build_moss_workflow (generate_image dispatches it for you)"
         )
     if family not in MODEL_CONFIGS:
         raise GenerateError(f"Unknown family {family!r}; options: {FAMILY_OPTIONS}")
@@ -826,6 +944,100 @@ def build_qwen21_workflow(
     return wf, meta
 
 
+def build_moss_workflow(
+    workflow: dict[str, dict],
+    *,
+    family: str = MOSS_FAMILY,
+    base_model: str = "",
+    text_encoder: str = "",
+    prompt: str = "",
+    aspect_ratio: str = DEFAULT_ASPECT_RATIO,
+    megapixel: float = DEFAULT_MEGAPIXEL,
+    steps: int = 0,
+    seed: int = -1,
+    lora_config: str = "[]",
+    model: str = "",
+    variability: bool = False,
+) -> tuple[dict[str, dict], dict[str, Any]]:
+    """Inject parameters into the MOSS-Image graph (``moss_t2i.json``).
+
+    The graph is single-stage: ``base_model`` picks one of the family's
+    checkpoints, ``text_encoder`` picks one of its two encoders through the
+    ``Custom Combo`` + ``TwoWaySwitch`` pair, and the prompt/resolution/
+    steps/seed/LoRAs go into the usual nodes. CFG, sampler and scheduler stay
+    at the family config (also the workflow's defaults).
+    """
+    if family != MOSS_FAMILY:
+        raise GenerateError(
+            f"build_moss_workflow requires family={MOSS_FAMILY!r}, got {family!r}"
+        )
+    if variability:
+        raise GenerateError(
+            "Increase randomness is not supported for the MOSS-Image family"
+        )
+    cfg = MODEL_CONFIGS[family]
+    base_name, base_entry = resolve_base_model(family, base_model)
+    te_name, te_entry = resolve_text_encoder(family, text_encoder)
+    p = _normalize_params(
+        prompt=prompt,
+        steps=steps,
+        family_cfg=cfg,
+        megapixel=megapixel,
+        aspect_ratio=aspect_ratio,
+        seed=seed,
+        lora_config=lora_config,
+        model=model,
+        seed_max=RANDOM_NOISE_SEED_MAX,
+    )
+
+    wf: dict[str, dict] = json.loads(json.dumps(workflow))  # deep copy
+    nodes = resolve_moss_workflow(wf)
+
+    # Model stack: only the selected checkpoint and encoder branch change.
+    nodes["Load Diffusion Model"]["inputs"]["unet_name"] = p["model"] or base_entry["file"]
+    nodes["Load VAE"]["inputs"]["vae_name"] = cfg["vae"]
+    te_branch = (
+        "Load CLIP (Qwen 3.5 9B)"
+        if te_entry.get("combo_index") == 0
+        else "Load CLIP (Qwen 3.5 4B)"
+    )
+    nodes[te_branch]["inputs"]["clip_name"] = te_entry["file"]
+    nodes[te_branch]["inputs"]["type"] = cfg["clip_type"]
+    nodes["Custom Combo"]["inputs"]["index"] = te_entry.get("combo_index", 0)
+    nodes["Custom Combo"]["inputs"]["choice"] = te_entry.get(
+        "combo_choice", te_name
+    )
+
+    _inject_resolution(nodes, p, megapixel, cfg["vae_scale_factor"])
+    _inject_prompt(nodes, p, title="Input prompt", key="value")
+    _inject_loras(nodes, p)
+
+    # Single-stage sampler: the workflow has no Steps/RandomNoise primitives,
+    # so the values go straight into KSampler.
+    nodes["KSampler"]["inputs"]["seed"] = p["seed"]
+    nodes["KSampler"]["inputs"]["steps"] = p["steps"]
+    nodes["KSampler"]["inputs"]["cfg"] = cfg["cfg"]
+    nodes["KSampler"]["inputs"]["sampler_name"] = cfg["sampler"]
+    nodes["KSampler"]["inputs"]["scheduler"] = cfg["scheduler"]
+
+    meta = {
+        "family": family,
+        "base_model": base_name,
+        "text_encoder": te_name,
+        "text_encoder_file": te_entry["file"],
+        "text_encoder_index": te_entry.get("combo_index", 0),
+        "model": nodes["Load Diffusion Model"]["inputs"]["unet_name"],
+        "reduced_w": p["reduced_w"],
+        "reduced_h": p["reduced_h"],
+        "steps": p["steps"],
+        "seed": p["seed"],
+        "megapixel": megapixel,
+        "divisible_by": cfg["vae_scale_factor"],
+        "workflow": "moss_t2i.json",
+    }
+    return wf, meta
+
+
 def build_variability_workflow(
     workflow: dict[str, dict],
     *,
@@ -954,6 +1166,7 @@ def generate_image(
     lora_config: str = "[]",
     model: str = "",
     base_model: str = "",
+    text_encoder: str = "",
     timeout: float = 120.0,
     variability: bool = False,
     initial_conditioning: str = "",
@@ -962,6 +1175,8 @@ def generate_image(
 
     ``base_model`` picks one of the family's checkpoints (name or file; ``""``
     = the family default) and ``model`` stays the free-form file override.
+    ``text_encoder`` picks one of the MOSS-Image encoders (name or file; ``""``
+    = its default) and is ignored by the families with a single encoder.
     ``variability=True`` (the "Increase randomness" advanced option) selects
     the two-stage high-variability workflow for the family: dit_var.json for
     Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. Qwen Image 2.1 always
@@ -969,7 +1184,26 @@ def generate_image(
     ``initial_conditioning`` is the conditioning that replaces the prompt for
     the first timestep slice of that workflow (ignored otherwise).
     """
-    if family == QWEN21_FAMILY:
+    if family == MOSS_FAMILY:
+        if variability:
+            raise GenerateError(
+                "Increase randomness is not supported for the MOSS-Image family"
+            )
+        workflow = load_moss_workflow()
+        wf, meta = build_moss_workflow(
+            workflow,
+            family=family,
+            base_model=base_model,
+            text_encoder=text_encoder,
+            prompt=prompt,
+            aspect_ratio=aspect_ratio,
+            megapixel=megapixel,
+            steps=steps,
+            seed=seed,
+            lora_config=lora_config,
+            model=model,
+        )
+    elif family == QWEN21_FAMILY:
         # Both modes share qwen_image_21.json: the toggle is a node input.
         workflow = load_qwen21_workflow()
         wf, meta = build_qwen21_workflow(

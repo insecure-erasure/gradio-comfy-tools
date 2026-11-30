@@ -441,8 +441,11 @@ def test_variability_family_configs_cover_supported_families():
 
 def test_family_configs_single_source():
     assert set(FAMILY_CONFIGS) == set(MODEL_CONFIGS)
-    assert set(FAMILY_CONFIGS) == set(VARIABILITY_CONFIGS)
-    assert set(FAMILY_CONFIGS) == set(VARIABILITY_WORKFLOW_FILES)
+    # Only the families with a two-stage technique have variability configs.
+    assert set(VARIABILITY_CONFIGS) == {
+        family for family, cfg in FAMILY_CONFIGS.items() if "variability" in cfg
+    }
+    assert set(VARIABILITY_CONFIGS) == set(VARIABILITY_WORKFLOW_FILES)
     assert FAMILY_OPTIONS == list(FAMILY_CONFIGS)
 
     for family, cfg in FAMILY_CONFIGS.items():
@@ -456,7 +459,7 @@ def test_family_configs_single_source():
         assert MODEL_CONFIGS[family]["clip_type"] == cfg["clip_type"]
         for key, value in cfg["standard"].items():
             assert MODEL_CONFIGS[family][key] == value
-        for key, value in cfg["variability"].items():
+        for key, value in cfg.get("variability", {}).items():
             if key == "workflow":
                 assert VARIABILITY_WORKFLOW_FILES[family] == value
             else:
@@ -470,6 +473,7 @@ def test_family_default_steps():
         "krea2": 8,
         "flux2": 6,
         "qwen21": 8,
+        "moss": 8,
     }
     assert {f: VARIABILITY_CONFIGS[f]["steps"] for f in VARIABILITY_CONFIGS} == {
         "zimage": 10,

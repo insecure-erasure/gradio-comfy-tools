@@ -25,6 +25,8 @@ function generateImage() {
   const loraConfig = adv.lora || '[]';
   // Checkpoint of the family, chosen in ⚙️ ("Model").
   const baseModel = baseModelForRequest(adv, family);
+  // Text encoder, for the families whose graph exposes a selector (MOSS).
+  const textEncoder = textEncoderForRequest(adv, family);
   // "Increase randomness" only applies to the families whose workflow can be
   // split into two stages (VARIABILITY_FAMILIES, from FAMILY_DEFAULTS).
   const variability = !!adv.variability && VARIABILITY_FAMILIES.includes(family);
@@ -64,7 +66,8 @@ function generateImage() {
   api('/api/generate', {
     family, prompt, aspect_ratio: ar, megapixel: parseFloat(mp),
     steps: parseInt(steps), seed, lora_config: loraConfig,
-    base_model: baseModel, variability, initial_conditioning: initialConditioning,
+    base_model: baseModel, text_encoder: textEncoder,
+    variability, initial_conditioning: initialConditioning,
   }).then(res => {
     finalizeGenerate(res);
   }).catch(err => {
@@ -194,6 +197,15 @@ function onModelFamilyChange() {
 // from another family must never reach the API (which would reject it).
 function baseModelForRequest(adv, family) {
   return (adv && adv.base_family === family) ? (adv.base_model || '') : '';
+}
+
+// Text encoder choice for the families whose graph exposes a selector
+// (MOSS-Image). Families with a single encoder never send it, so a stale
+// choice from another family cannot reach the API.
+function textEncoderForRequest(adv, family) {
+  const defaults = FAMILY_DEFAULTS[family] || {};
+  if (!defaults.textEncoders || !defaults.textEncoders.length) return '';
+  return (adv && adv.text_encoder) || '';
 }
 
 // Steps default for the active family, taking the variability workflow's own

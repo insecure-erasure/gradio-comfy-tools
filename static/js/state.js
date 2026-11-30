@@ -59,6 +59,15 @@ const FAMILY_DEFAULTS = {
   qwen21: {
     label: 'Qwen Image 2.1', steps: 8, vae: 16, varSteps: 9, fixedSteps: true,
   },
+  // MOSS-Image: several checkpoints and a selectable TEXT ENCODER. The graph
+  // exposes a Custom Combo (Qwen 3.5 9B / 4B) + TwoWaySwitch; the advanced
+  // modal renders it as its own dropdown. Single-stage: no varSteps entry, so
+  // "Increase randomness" is not offered for this family.
+  moss: {
+    label: 'MOSS Image', steps: 8, vae: 16,
+    textEncoders: ['Qwen 3.5 9B', 'Qwen 3.5 4B'],
+    defaultTextEncoder: 'Qwen 3.5 4B',
+  },
 };
 
 // Families of the Edit tab. Only the labels and the per-family step policy

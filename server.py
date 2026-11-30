@@ -54,7 +54,10 @@ from tools.edit import edit_image, MODES
 from tools.extend import extend_image
 from tools.face_swap import FACE_OUTPUT_TITLE, face_swap_image
 from tools.generate import (
+    DEFAULT_TEXT_ENCODERS,
+    FAMILY_CONFIGS,
     FAMILY_OPTIONS,
+    FAMILY_TEXT_ENCODERS,
     GenerateError,
     generate_image,
     installed_family_models,
@@ -783,9 +786,21 @@ def api_diffusion_models(family: str | None = None) -> dict:
     if family is None:
         return {"models": models}
     try:
-        return installed_family_models(family, models)
+        result = installed_family_models(family, models)
     except GenerateError as e:
         raise HTTPException(400, str(e)) from e
+    # Families with a selectable text encoder (MOSS-Image) publish the list
+    # together with their checkpoints, so the advanced modal can build both
+    # dropdowns from one family-scoped response. Families with a single
+    # encoder keep the original payload unchanged.
+    encoders = FAMILY_TEXT_ENCODERS.get(family) or []
+    if encoders:
+        result["text_encoders"] = [
+            {"name": name, "file": FAMILY_CONFIGS[family]["text_encoders"][name]["file"]}
+            for name in encoders
+        ]
+        result["default_text_encoder"] = DEFAULT_TEXT_ENCODERS[family]
+    return result
 
 
 # --------------------------------------------------------------------------- #
@@ -880,6 +895,7 @@ def api_generate(body: dict) -> dict:
             lora_config=str(body.get("lora_config", "[]")),
             model=str(body.get("model", "")),
             base_model=str(body.get("base_model", "")),
+            text_encoder=str(body.get("text_encoder", "")),
             variability=bool(body.get("variability", False)),
             initial_conditioning=str(body.get("initial_conditioning", "")),
         )

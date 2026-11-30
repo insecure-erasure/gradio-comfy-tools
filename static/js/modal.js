@@ -87,14 +87,25 @@ function videoFields() {
 // the rest the option is hidden entirely.
 function generateFields() {
   const family = toolbarValues.genFamily;
-  const baseModels = typeof baseModelsFor === 'function' ? baseModelsFor(family) : [];
+  const defaults = FAMILY_DEFAULTS[family] || {};
   // MODEL: the family's checkpoints that are actually INSTALLED on the server
   // (fetched, see fillFamilyModelSelect). For Qwen the chosen file also picks
   // the graph's Custom Combo branch (UNET + sigma source) server-side.
   const fields = [
     { label: 'Model', type: 'select', key: 'base_model', familyModels: true },
-    { label: 'LoRA config', type: 'lora', path: 'main' },
   ];
+  // MOSS-Image also exposes its TEXT ENCODER selector (the graph's Custom
+  // Combo): one more dropdown right below the checkpoint. The list is fixed
+  // by the family (and refreshed from the family API when it arrives).
+  if (defaults.textEncoders && defaults.textEncoders.length) {
+    fields.push({
+      label: 'Text encoder', type: 'select', key: 'text_encoder',
+      textEncoderModels: true,
+      options: defaults.textEncoders,
+      default: defaults.defaultTextEncoder,
+    });
+  }
+  fields.push({ label: 'LoRA config', type: 'lora', path: 'main' });
   if (VARIABILITY_FAMILIES.includes(toolbarValues.genFamily)) {
     fields.push({ label: 'Increase randomness', type: 'checkbox', key: 'variability', onchange: 'onVariabilityToggle(this)' });
     fields.push({ type: 'text', key: 'initial_conditioning', placeholder: 'initial conditioning', disabled: true });
@@ -148,6 +159,17 @@ function renderField(f) {
       + `<select class="modal-model-select" data-key="${f.key || ''}" data-family-models="1" disabled>`
       + `<option value="">…</option></select>`
       + `</div>`;
+  }
+  if (f.type === 'select' && f.textEncoderModels) {
+    // MOSS-Image text encoder: a family-scoped list. The markup starts with
+    // the family's mirror (so it works before the API answers) and
+    // fillTextEncoderSelect() refreshes it from /api/diffusion-models?family=.
+    const opts = (f.options || []).map(name =>
+      `<option value="${esc(name)}"${name === f.default ? ' selected' : ''}>${esc(name)}</option>`
+    ).join('');
+    return `<div class="field field-row-label" data-key="${f.key || ''}"><label>${f.label}</label>`
+      + `<select class="modal-model-select" data-key="${f.key || ''}" data-text-encoders="1">`
+      + `${opts}</select></div>`;
   }
   if (f.type === 'select') {
     // Model/diffusion dropdown, populated from ComfyUI /models/diffusion_models
@@ -288,11 +310,19 @@ function openModal(tab) {
   });
   // Generate: the "Model" select lists the family's installed checkpoints
   // (cached per family; toolbars switch families, so re-check each open).
+  // MOSS-Image also gets its Text encoder select filled from the same payload.
   if (tab === 'generate' || tab === 'edit') {
     const family = tab === 'generate' ? toolbarValues.genFamily : toolbarValues.editFamily;
     const saved = (store.base_family === family) ? (store.base_model || '') : '';
-    if (familyModelsCache[family]) fillFamilyModelSelect(family, saved);
-    else fetchFamilyModels(family).then(() => fillFamilyModelSelect(family, saved));
+    if (familyModelsCache[family]) {
+      fillFamilyModelSelect(family, saved);
+      if (tab === 'generate') fillTextEncoderSelect(family, store.text_encoder || '');
+    } else {
+      fetchFamilyModels(family).then(() => {
+        fillFamilyModelSelect(family, saved);
+        if (tab === 'generate') fillTextEncoderSelect(family, store.text_encoder || '');
+      });
+    }
   }
   // Load diffusion models for the dropdowns (cached)
   if (diffusionModels.length === 0) fetchDiffusionModels();
@@ -461,8 +491,10 @@ function fetchDiffusionModels() {
       diffusionModels = j.models || [];
       diffusionLoaded = true;
       window.diffusionLoaded = true;
-      // Repopulate the open modal's model selects (keep the current value)
-      document.querySelectorAll('#modalBody .modal-model-select').forEach(sel => {
+      // Repopulate the open modal's generic diffusion selects (keep the
+      // current value). Family checkpoints and text encoders have their own
+      // scoped lists and must never be overwritten with the raw model list.
+      document.querySelectorAll('#modalBody .modal-model-select:not([data-family-models]):not([data-text-encoders])').forEach(sel => {
         const prev = sel.value;
         const opts = diffusionModels.map(m =>
           `<option value="${esc(m)}">${esc(m)}</option>`
@@ -514,6 +546,31 @@ function fillFamilyModelSelect(family, saved) {
   if ((data.missing || []).length) {
     showToast('⚠ Not installed on ComfyUI: ' + data.missing.join(', '));
   }
+}
+
+// Fill the MOSS-Image ⚙️ "Text encoder" select. The family API returns the
+// pair of names with the default when the graph exposes a selector; fall back
+// to the frontend mirror if the request failed. An encoder saved for another
+// family is ignored (the current family's default wins).
+function fillTextEncoderSelect(family, saved) {
+  const sel = document.querySelector('#modalBody select[data-text-encoders="1"]');
+  if (!sel) return;
+  const defaults = (FAMILY_DEFAULTS[family] || {});
+  const data = familyModelsCache[family] || {};
+  const names = (data.text_encoders || []).map(e => e.name);
+  const fallback = defaults.textEncoders || [];
+  const options = names.length ? names : fallback;
+  if (!options.length) {
+    sel.innerHTML = '<option value="">⚠ no text encoder available</option>';
+    sel.disabled = true;
+    return;
+  }
+  sel.innerHTML = options.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('');
+  sel.disabled = false;
+  const familyDefault = data.default_text_encoder || defaults.defaultTextEncoder || '';
+  const want = options.includes(saved || '') ? saved
+    : (options.includes(familyDefault) ? familyDefault : options[0]);
+  sel.value = want;
 }
 
 function parseLoraJson(json) {
@@ -651,10 +708,12 @@ function purePath(str) {
 function loraDirForContext() {
   switch (currentModalTab) {
     case 'generate':
-      // Qwen Image 2.1 keeps its checkpoints (incl. the Omni one) in qwen21/
+      // Qwen Image 2.1 keeps its checkpoints (incl. the Omni one) in qwen21/;
+      // MOSS-Image's LoRAs live in moss/.
       return toolbarValues.genFamily === 'zimage' ? 'zit'
         : toolbarValues.genFamily === 'krea2' ? 'krea2'
         : toolbarValues.genFamily === 'qwen21' ? 'qwen21'
+        : toolbarValues.genFamily === 'moss' ? 'moss'
         : 'flux2'; // flux2 default
     case 'edit':
       return 'flux2'; // Edit uses the flux-2-klein model
