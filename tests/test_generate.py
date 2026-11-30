@@ -236,6 +236,24 @@ def test_variability_resolve_titles(vwf):
         assert t in nodes, f"missing node {t}"
 
 
+@pytest.mark.parametrize("wf_fixture", ["vwf", "fvwf"])
+def test_variability_auraflow_shifts_match(request, wf_fixture):
+    """Both stages split ONE schedule, so their AuraFlow shifts must match.
+
+    A mismatch (e.g. stage 1 shift 7 / stage 2 shift 3) feeds stage 2 a latent
+    whose noise level disagrees with the sigma it assumes, which shows up as
+    noise or colour mottling instead of an image.
+    """
+    wf = request.getfixturevalue(wf_fixture)
+    shifts = {
+        node_id: node["inputs"]["shift"]
+        for node_id, node in wf.items()
+        if node.get("class_type") == "ModelSamplingAuraFlow"
+    }
+    assert len(shifts) == 2, shifts
+    assert len(set(shifts.values())) == 1, f"stage shifts diverge: {shifts}"
+
+
 def test_variability_build_defaults(vwf):
     built, meta = build_variability_workflow(vwf, prompt="hello")
     assert meta["variability"] is True

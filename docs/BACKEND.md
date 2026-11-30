@@ -278,13 +278,22 @@ builds a two-stage variability workflow instead of `smart_generate_image.json`
 (`build_variability_workflow` in `tools/generate.py`):
 
 - **Z-Image Turbo / Krea 2** → `workflows/dit_var.json`. The first step runs
-  with `res_multistep` + `ModelSamplingAuraFlow` shift 7 while its prompt is
+  with `res_multistep` + `ModelSamplingAuraFlow` shift 3.0 while its prompt is
   suppressed for the first timestep slice (`ConditioningSetTimestepRange` +
-  `ConditioningCombine`); the rest continues with `euler` + shift 2.5.
+  `ConditioningCombine`); the rest continues with `euler` + shift 3.0. Both
+  stages **must** use the same shift: the two `KSamplerAdvanced` nodes split a
+  single schedule, so different shifts leave stage 2 sampling a latent whose
+  noise level does not match the sigma it assumes (shift 7 → 3 would feed the
+  model a sigma 0.03 higher than expected, which shows up as colour mottling
+  or noise). Shift 3.0 is Z-Image Turbo's native shift, so the AuraFlow nodes
+  are effectively a no-op there — they stay as the single place to tune the
+  schedule for Krea 2.
 - **FLUX.2** → `workflows/flux2_var.json`. One `Flux2Scheduler` feeds
   `SplitSigmas(step=1)`: stage 1 takes the high sigmas (1 step,
-  `res_multistep`, shift 7) and stage 2 the low sigmas (N-1 steps, `euler`,
-  shift 2.5). Stage 2 continues from stage 1's latent with `DisableNoise`, so
+  `res_multistep`, shift 3.0) and stage 2 the low sigmas (N-1 steps, `euler`,
+  shift 3.0). Both stages use the same shift for the same reason as
+  `dit_var.json` (a single sigma→timestep mapping across the split). Stage 2
+  continues from stage 1's latent with `DisableNoise`, so
   it follows the same schedule without adding new noise. Stage 1 uses the
   timestep-gated conditioning exactly like `dit_var.json`.
 - **Qwen Image 2.1 / Uncensored Omni** → `workflows/qwen_image_21.json`,
