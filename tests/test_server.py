@@ -2003,11 +2003,11 @@ def test_api_diffusion_models_filters_by_family(client, tmp_config, monkeypatch)
     import comfy_client
 
     available = [
-        "zImageTurbo-mxfp8.safetensors",
-        "zImageTurbo-mxfp8-v2.safetensors",  # similar name, not declared
+        "z_image_turbo_int8_convrot.safetensors",
+        "z_image_turbo_int8_convrot-v2.safetensors",  # similar name, not declared
         "krea2_turbo_mixed_nvfp4.safetensors",
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
-        "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+        "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "qwen-image-2.1-step90000-INT8-ConvRot.safetensors",
     ]
     monkeypatch.setattr(
         comfy_client.ComfyClient, "list_diffusion_models", lambda self: list(available)
@@ -2021,14 +2021,14 @@ def test_api_diffusion_models_filters_by_family(client, tmp_config, monkeypatch)
     assert q.status_code == 200
     body = q.json()
     assert body["models"] == [
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
-        "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+        "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "qwen-image-2.1-step90000-INT8-ConvRot.safetensors",
     ]
-    assert body["default"] == "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    assert body["default"] == "qwen_image_2.1_turbo_int8_convrot.safetensors"
     assert body["missing"] == []
 
     z = client.get("/api/diffusion-models", params={"family": "zimage"})
-    assert z.json()["models"] == ["zImageTurbo-mxfp8.safetensors"]  # no -v2 leak
+    assert z.json()["models"] == ["z_image_turbo_int8_convrot.safetensors"]  # no -v2 leak
 
     bad = client.get("/api/diffusion-models", params={"family": "nope"})
     assert bad.status_code == 400

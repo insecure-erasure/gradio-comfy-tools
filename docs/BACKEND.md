@@ -247,7 +247,7 @@ derived views: `FAMILY_BASE_MODELS`, `DEFAULT_BASE_MODELS` and
 declared list and `installed_family_models(family, available)` intersects it
 with what ComfyUI reports (`GET {COMFYUI_BASE_URL}/models/diffusion_models`),
 returning `{models, default, missing}` — a file only belongs to a family if its
-filename is declared for it, so `zImageTurbo-mxfp8-v2` or `flux3_*` never leak
+filename is declared for it, so `z_image_turbo_int8_convrot-v2` or `flux3_*` never leak
 into another family. `GET /api/diffusion-models?family=<family>` exposes it
 and is what fills the Generate ⚙️ "Model" dropdown; `missing` lists declared
 files that are not installed, so the UI can warn instead of silently falling
@@ -265,11 +265,11 @@ encoder** select shows those names.
 
 | Family | Checkpoints (`base_models`) | Text encoder | VAE | vae_scale | cfg | steps | sampler | scheduler |
 |---|---|---|---|---|---|---|---|---|
-| Z-Image Turbo | `Z-Image Turbo` → zImageTurbo-mxfp8 | qwen3_4b_instruct_2507_mxfp8 | Z-Image_half_natural_vae | 16 | 1.0 | 9 | euler | simple |
+| Z-Image Turbo | `Z-Image Turbo` → z_image_turbo_int8_convrot | qwen3_4b_instruct_2507_mxfp8 | Z-Image_half_natural_vae | 16 | 1.0 | 9 | euler | simple |
 | Krea 2 | `Krea 2` → krea2_turbo_mixed_nvfp4 | qwen3_vl_4b_instruct_mxfp8 | qwen_image_vae | 16 | 1.0 | 8 | euler | simple |
-| FLUX.2 Klein | `FLUX.2 Klein` → flux-2-klein-9b-nvfp4 | qwen_3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
-| Qwen Image 2.1 | `Qwen Image 2.1` → qwen_image_2.1_turbo_mxfp8_simple (combo 0) · `Uncensored Omni` → qwen-image-2.1-step90000-MXFP8-simple + omni turbo LoRA (combo 1) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
-| MOSS Image | `MOSS Image SFT` → moss_image_sft_mxfp8_simple (default) · `MOSS Image SFT Clear` → moss_image_sft_clear_mxfp8 · `Kromoss BF16` → kromoss_bf16 · `Kromoss MXFP8` → kromoss_mxfp8_simple | **selectable**: Qwen 3.5 4B + adapter (default) / Qwen 3.5 9B | flux2-vae-small-bf16 | 16 | 1.0 | 8 | euler | simple |
+| FLUX.2 Klein | `FLUX.2 Klein` → flux-2-klein-9b-nvfp4 | qwen3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
+| Qwen Image 2.1 | `Qwen Image 2.1` → qwen_image_2.1_turbo_int8_convrot (combo 0) · `Uncensored Omni` → qwen-image-2.1-step90000-INT8-ConvRot + omni turbo LoRA (combo 1) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
+| MOSS Image | `MOSS Image SFT` → moss_image_sft_int8_convrot (default) · `Dirty Moss` → dirty-moss-mxfp8-simple · `Kromoss INT8` → kromoss_int8_convrot | **selectable**: Qwen 3.5 4B + adapter (default) / Qwen 3.5 9B | flux2-vae-small-bf16 | 16 | 1.0 | 8 | euler | simple |
 
 `steps` accepts **1–50** (`MIN_STEPS` / `MAX_STEPS`). The ceiling covers
 undistilled checkpoints: FLUX.2 \[klein] Base is not step-distilled and BFL
@@ -325,9 +325,9 @@ view):
 
 | Family | Workflow | Model / text encoder / VAE | default steps | threshold | divisible_by |
 |---|---|---|---|---|---|
-| Z-Image Turbo | `dit_var.json` | zImageTurbo-mxfp8 / qwen3_4b_instruct_2507_mxfp8 / Z-Image_half_natural_vae | 10 | 0.105 | 16 |
+| Z-Image Turbo | `dit_var.json` | z_image_turbo_int8_convrot / qwen3_4b_instruct_2507_mxfp8 / Z-Image_half_natural_vae | 10 | 0.105 | 16 |
 | Krea 2 | `dit_var.json` | krea2_turbo_mixed_nvfp4 / qwen3_vl_4b_instruct_mxfp8 / qwen_image_vae | 9 | 0.112 | 16 |
-| FLUX.2 Klein | `flux2_var.json` | flux-2-klein-9b-nvfp4 / qwen_3_8b_nvfp4 / flux2-vae-small-bf16 | 7 | 0.13 | 16 |
+| FLUX.2 Klein | `flux2_var.json` | flux-2-klein-9b-nvfp4 / qwen3_8b_nvfp4 / flux2-vae-small-bf16 | 7 | 0.13 | 16 |
 | Qwen Image 2.1 (both checkpoints) | `qwen_image_21.json` | turbo or Omni / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
 
 Why 16: the official Krea-2 inference code aligns width/height to a multiple
@@ -371,7 +371,7 @@ to avoid that padding.
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model dropdown | `family` (qwen21) | `Load CLIP` / `Load VAE` |
-| Modal: **Model** (`qwen_image_2.1_turbo_mxfp8_simple.safetensors` / `qwen-image-2.1-step90000-MXFP8-simple.safetensors`) | `base_model` (exact filename) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni (model)` (model switch) **and** `Qwen 2.1 / Chatrlabs Omni (sigmas)` (sigma switch) |
+| Modal: **Model** (`qwen_image_2.1_turbo_int8_convrot.safetensors` / `qwen-image-2.1-step90000-INT8-ConvRot.safetensors`) | `base_model` (exact filename) | `Custom Combo` (index 0/1) → `Qwen 2.1 / Chatrlabs Omni (model)` (model switch) **and** `Qwen 2.1 / Chatrlabs Omni (sigmas)` (sigma switch) |
 | Prompt | `prompt` | `Prompt` (primitive) → `Text Encode Qwen Image 2.1` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`, `custom_ratio: true`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Latent Image` |

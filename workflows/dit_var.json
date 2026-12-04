@@ -203,7 +203,7 @@
   },
   "95": {
     "inputs": {
-      "unet_name": "zImageTurbo-mxfp8.safetensors",
+      "unet_name": "z_image_turbo_int8_convrot.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",

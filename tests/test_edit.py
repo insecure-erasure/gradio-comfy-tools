@@ -277,10 +277,10 @@ def test_qwen21_build_defaults(qwf):
     assert meta["base_model"] == "Qwen Image 2.1"
     assert nodes["Custom Combo"]["inputs"]["index"] == 0
     assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == (
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+        "qwen_image_2.1_turbo_int8_convrot.safetensors"
     )
     assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == (
-        "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+        "qwen-image-2.1-step90000-INT8-ConvRot.safetensors"
     )
     assert meta["color_match"] is None
     assert meta["workflow"] == "qwen_image_21_edit.json"
@@ -301,7 +301,7 @@ def test_qwen21_sigmas_are_never_touched(qwf):
 def test_qwen21_omni_checkpoint_selects_the_branch_and_its_lora(qwf):
     built, meta = build_workflow(
         qwf, family="qwen21", image="a.png", prompt="hi", seed=2,
-        base_model="qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+        base_model="qwen-image-2.1-step90000-INT8-ConvRot.safetensors",
     )
     assert meta["base_model"] == "Uncensored Omni"
     assert meta["combo_index"] == 1
@@ -313,7 +313,7 @@ def test_qwen21_omni_checkpoint_selects_the_branch_and_its_lora(qwf):
         "qwen21/chatrlabs-omni-turbo-8step-fp32.safetensors"
     )
     assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == (
-        "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+        "qwen-image-2.1-step90000-INT8-ConvRot.safetensors"
     )
 
 

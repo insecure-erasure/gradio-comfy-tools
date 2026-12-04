@@ -130,10 +130,10 @@ test('the Model select starts empty and disabled until the list arrives', () => 
 test('the family list fills the select with the installed files', () => {
   familyModelsCache.qwen21 = {
     models: [
-      'qwen_image_2.1_turbo_mxfp8_simple.safetensors',
-      'qwen-image-2.1-step90000-MXFP8-simple.safetensors',
+      'qwen_image_2.1_turbo_int8_convrot.safetensors',
+      'qwen-image-2.1-step90000-INT8-ConvRot.safetensors',
     ],
-    default: 'qwen_image_2.1_turbo_mxfp8_simple.safetensors',
+    default: 'qwen_image_2.1_turbo_int8_convrot.safetensors',
     missing: [],
   };
   const sel = new FakeEl();
@@ -141,14 +141,14 @@ test('the family list fills the select with the installed files', () => {
   global.document.querySelector = () => sel;
   fillFamilyModelSelect('qwen21', '');
   assert.strictEqual(sel.disabled, false);
-  assert.ok(sel.innerHTML.includes('qwen-image-2.1-step90000-MXFP8-simple.safetensors'));
-  assert.strictEqual(sel.value, 'qwen_image_2.1_turbo_mxfp8_simple.safetensors');
+  assert.ok(sel.innerHTML.includes('qwen-image-2.1-step90000-INT8-ConvRot.safetensors'));
+  assert.strictEqual(sel.value, 'qwen_image_2.1_turbo_int8_convrot.safetensors');
   // A saved value wins over the default...
-  fillFamilyModelSelect('qwen21', 'qwen-image-2.1-step90000-MXFP8-simple.safetensors');
-  assert.strictEqual(sel.value, 'qwen-image-2.1-step90000-MXFP8-simple.safetensors');
+  fillFamilyModelSelect('qwen21', 'qwen-image-2.1-step90000-INT8-ConvRot.safetensors');
+  assert.strictEqual(sel.value, 'qwen-image-2.1-step90000-INT8-ConvRot.safetensors');
   // ...but a file that is not installed falls back to the default.
   fillFamilyModelSelect('qwen21', 'something-else.safetensors');
-  assert.strictEqual(sel.value, 'qwen_image_2.1_turbo_mxfp8_simple.safetensors');
+  assert.strictEqual(sel.value, 'qwen_image_2.1_turbo_int8_convrot.safetensors');
   global.document.querySelector = saved;
 });
 
@@ -165,7 +165,7 @@ test('an empty list disables the select instead of offering nothing', () => {
 
 test('the checkpoint travels with its family', () => {
   // Chosen for qwen21 -> sent only when qwen21 is still the active family.
-  const adv = { base_model: 'qwen-image-2.1-step90000-MXFP8-simple.safetensors', base_family: 'qwen21' };
+  const adv = { base_model: 'qwen-image-2.1-step90000-INT8-ConvRot.safetensors', base_family: 'qwen21' };
   assert.strictEqual(baseModelForRequest(adv, 'qwen21'), adv.base_model);
   assert.strictEqual(baseModelForRequest(adv, 'krea2'), '');
   assert.strictEqual(baseModelForRequest({}, 'qwen21'), '');

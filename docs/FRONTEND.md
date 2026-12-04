@@ -200,7 +200,7 @@ Toolbar (nav): Model dropdown + ⚙️ + ↺.
 | FLUX.2 Klein | FLUX.2 Klein | 6 | 16 |
 | Z-Image Turbo | Z-Image Turbo | 9 | 16 |
 | Qwen Image 2.1 | Qwen Image 2.1 (default) · Uncensored Omni | 8 (locked) | 16 |
-| MOSS Image | MOSS Image SFT (default) · MOSS Image SFT Clear · Kromoss BF16 · Kromoss MXFP8 | 8 | 16 |
+| MOSS Image | MOSS Image SFT (default) · Dirty Moss · Kromoss INT8 | 8 | 16 |
 
 With **Increase randomness** enabled the step budget and rounding come from
 the variability config instead: Z-Image Turbo 10 steps / 16, Krea 2 9 steps /

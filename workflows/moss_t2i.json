@@ -15,7 +15,7 @@
   },
   "38": {
     "inputs": {
-      "unet_name": "moss_image_sft_mxfp8_simple.safetensors",
+      "unet_name": "moss_image_sft_int8_convrot.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",

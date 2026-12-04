@@ -502,7 +502,7 @@
   },
   "647_486": {
     "inputs": {
-      "unet_name": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+      "unet_name": "qwen_image_2.1_turbo_int8_convrot.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",
@@ -514,7 +514,7 @@
   },
   "647_538": {
     "inputs": {
-      "unet_name": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+      "unet_name": "qwen-image-2.1-step90000-INT8-ConvRot.safetensors",
       "weight_dtype": "default"
     },
     "class_type": "UNETLoader",

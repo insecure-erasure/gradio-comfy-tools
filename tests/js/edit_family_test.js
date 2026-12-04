@@ -119,7 +119,7 @@ test('the locked stepper ignores the +/- handler', () => {
 // ── checkpoint guard ──────────────────────────────────────────────────────
 
 test('the checkpoint is only sent for the family it was chosen for', () => {
-  const adv = { base_model: 'qwen-image-2.1-step90000-MXFP8-simple.safetensors', base_family: 'qwen21' };
+  const adv = { base_model: 'qwen-image-2.1-step90000-INT8-ConvRot.safetensors', base_family: 'qwen21' };
   assert.strictEqual(editBaseModelForRequest(adv, 'qwen21'), adv.base_model);
   assert.strictEqual(editBaseModelForRequest(adv, 'flux2'), '');
   assert.strictEqual(editBaseModelForRequest({}, 'qwen21'), '');

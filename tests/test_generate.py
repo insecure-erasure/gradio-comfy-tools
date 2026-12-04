@@ -45,7 +45,7 @@ def test_families_match_reference():
     # spot-check the family configs (Krea 2 aligns to 16, not the reference's
     # VAE scale of 8 — see docs/BACKEND.md §5.1)
     z = MODEL_CONFIGS["zimage"]
-    assert z["model"] == "zImageTurbo-mxfp8.safetensors"
+    assert z["model"] == "z_image_turbo_int8_convrot.safetensors"
     assert z["vae_scale_factor"] == 16
     assert z["clip_type"] == "lumina2"
     k = MODEL_CONFIGS["krea2"]
@@ -85,7 +85,7 @@ def test_build_workflow_defaults(wf):
     assert meta["family"] == "zimage"
     # model config injected
     nodes = resolve_workflow(built)
-    assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "zImageTurbo-mxfp8.safetensors"
+    assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "z_image_turbo_int8_convrot.safetensors"
     assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_4b_instruct_2507_mxfp8.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "lumina2"
     assert nodes["Load VAE"]["inputs"]["vae_name"] == "Z-Image_half_natural_vae.safetensors"
@@ -260,7 +260,7 @@ def test_variability_build_defaults(vwf):
     assert meta["family"] == VARIABILITY_FAMILY
     nodes = resolve_variability_workflow(built)
     # zimage config
-    assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "zImageTurbo-mxfp8.safetensors"
+    assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "z_image_turbo_int8_convrot.safetensors"
     assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_4b_instruct_2507_mxfp8.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "lumina2"
     assert nodes["Load VAE"]["inputs"]["vae_name"] == "Z-Image_half_natural_vae.safetensors"
@@ -344,7 +344,7 @@ def test_flux2_variability_build_defaults(fvwf):
     assert meta["workflow"] == "flux2_var.json"
     nodes = resolve_flux2_variability_workflow(built)
     assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "flux-2-klein-9b-nvfp4.safetensors"
-    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen_3_8b_nvfp4.safetensors"
+    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_8b_nvfp4.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "flux2"
     assert nodes["Load VAE"]["inputs"]["vae_name"] == "flux2-vae-small-bf16.safetensors"
     assert nodes["Flux Resolution Calc"]["inputs"]["divisible_by"] == "16"
@@ -668,10 +668,10 @@ def test_family_base_models_are_well_formed():
 
 def test_family_model_files_are_the_declared_checkpoints():
     assert family_model_files("qwen21") == [
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
-        "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+        "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "qwen-image-2.1-step90000-INT8-ConvRot.safetensors",
     ]
-    assert family_model_files("zimage") == ["zImageTurbo-mxfp8.safetensors"]
+    assert family_model_files("zimage") == ["z_image_turbo_int8_convrot.safetensors"]
     with pytest.raises(GenerateError):
         family_model_files("nope")
 
@@ -679,25 +679,25 @@ def test_family_model_files_are_the_declared_checkpoints():
 def test_installed_family_models_is_exact_membership():
     """Only declared files count: no pattern/prefix guessing."""
     available = [
-        "zImageTurbo-mxfp8.safetensors",
-        "zImageTurbo-mxfp8-v2.safetensors",       # looks similar, is NOT it
+        "z_image_turbo_int8_convrot.safetensors",
+        "z_image_turbo_int8_convrot-v2.safetensors",       # looks similar, is NOT it
         "krea2_turbo_mixed_nvfp4.safetensors",
         "flux-2-klein-9b-nvfp4.safetensors",
         "flux3_image_klein_sd_MXFP8.safetensors",  # another family entirely
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
-        "kromoss_mxfp8_simple.safetensors",
+        "qwen_image_2.1_turbo_int8_convrot.safetensors",
+        "kromoss_int8_convrot.safetensors",
     ]
     z = installed_family_models("zimage", available)
     assert z == {
-        "models": ["zImageTurbo-mxfp8.safetensors"],
-        "default": "zImageTurbo-mxfp8.safetensors",
+        "models": ["z_image_turbo_int8_convrot.safetensors"],
+        "default": "z_image_turbo_int8_convrot.safetensors",
         "missing": [],
     }
     q = installed_family_models("qwen21", available)
-    assert q["models"] == ["qwen_image_2.1_turbo_mxfp8_simple.safetensors"]
+    assert q["models"] == ["qwen_image_2.1_turbo_int8_convrot.safetensors"]
     # Declared but not installed -> reported, not silently substituted.
-    assert q["missing"] == ["qwen-image-2.1-step90000-MXFP8-simple.safetensors"]
-    assert q["default"] == "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    assert q["missing"] == ["qwen-image-2.1-step90000-INT8-ConvRot.safetensors"]
+    assert q["default"] == "qwen_image_2.1_turbo_int8_convrot.safetensors"
     assert installed_family_models("krea2", []) == {
         "models": [],
         "default": "krea2_turbo_mixed_nvfp4.safetensors",
@@ -715,7 +715,7 @@ def test_resolve_base_model_by_name_file_and_default():
     assert resolve_base_model("qwen21", "Uncensored Omni")[1]["combo_index"] == 1
     # by file name (what the older `model` override carries)
     name, entry = resolve_base_model(
-        "qwen21", "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+        "qwen21", "qwen-image-2.1-step90000-INT8-ConvRot.safetensors"
     )
     assert (name, entry["combo_index"]) == ("Uncensored Omni", 1)
     with pytest.raises(GenerateError):
@@ -730,7 +730,7 @@ def test_resolve_base_model_by_name_file_and_default():
     with pytest.raises(GenerateError):
         build_workflow(
             load_workflow(), family="krea2",
-            base_model="qwen_image_2.1_turbo_mxfp8_simple.safetensors", prompt="x",
+            base_model="qwen_image_2.1_turbo_int8_convrot.safetensors", prompt="x",
         )
 
 
@@ -741,14 +741,14 @@ def test_qwen21_build_standard(qwf):
     assert meta["steps"] == 8
     assert meta["fixed_steps"] is True
     assert meta["workflow"] == "qwen_image_21.json"
-    assert meta["model"] == "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+    assert meta["model"] == "qwen_image_2.1_turbo_int8_convrot.safetensors"
     nodes = resolve_qwen21_workflow(built)
     assert nodes["Custom Combo"]["inputs"]["index"] == 0
     assert nodes["Custom Combo"]["inputs"]["choice"] == "Qwen Image 2.1"
     assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == meta["model"]
     # The other branch keeps its own checkpoint: the override never leaks.
     assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == (
-        "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+        "qwen-image-2.1-step90000-INT8-ConvRot.safetensors"
     )
     assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_8b_nvfp4.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "qwen_image"
@@ -766,13 +766,13 @@ def test_qwen21_build_standard(qwf):
 def test_qwen21_uncensored_omni_checkpoint(qwf):
     built, meta = build_qwen21_workflow(qwf, base_model="Uncensored Omni", prompt="hi", seed=1)
     assert meta["base_model"] == "Uncensored Omni"
-    assert meta["model"] == "qwen-image-2.1-step90000-MXFP8-simple.safetensors"
+    assert meta["model"] == "qwen-image-2.1-step90000-INT8-ConvRot.safetensors"
     assert meta["branch"] == "Chatrlabs Omni Model"
     nodes = resolve_qwen21_workflow(built)
     assert nodes["Custom Combo"]["inputs"]["index"] == 1
     assert nodes["Custom Combo"]["inputs"]["choice"] == "Uncensored Omni"
     assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == (
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+        "qwen_image_2.1_turbo_int8_convrot.safetensors"
     )
     # The Omni turbo LoRA stays wired on its branch.
     assert _qwen21_lora_node(built)["inputs"]["lora_name"] == (
@@ -817,7 +817,7 @@ def test_qwen21_model_override_targets_active_branch(qwf):
     nodes = resolve_qwen21_workflow(built)
     assert nodes["Chatrlabs Omni Model"]["inputs"]["unet_name"] == "custom-mxfp8.safetensors"
     assert nodes["Qwen Image 2.1 Model"]["inputs"]["unet_name"] == (
-        "qwen_image_2.1_turbo_mxfp8_simple.safetensors"
+        "qwen_image_2.1_turbo_int8_convrot.safetensors"
     )
 
 

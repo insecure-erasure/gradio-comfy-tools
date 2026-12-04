@@ -71,7 +71,7 @@ MOSS_FAMILY = "moss"
 FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "zimage": {
         "base_models": {
-            "Z-Image Turbo": {"file": "zImageTurbo-mxfp8.safetensors"},
+            "Z-Image Turbo": {"file": "z_image_turbo_int8_convrot.safetensors"},
         },
         "default_base_model": "Z-Image Turbo",
         "text_encoder": "qwen3_4b_instruct_2507_mxfp8.safetensors",
@@ -122,7 +122,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "FLUX.2 Klein": {"file": "flux-2-klein-9b-nvfp4.safetensors"},
         },
         "default_base_model": "FLUX.2 Klein",
-        "text_encoder": "qwen_3_8b_nvfp4.safetensors",
+        "text_encoder": "qwen3_8b_nvfp4.safetensors",
         "vae": "flux2-vae-small-bf16.safetensors",
         "clip_type": "flux2",
         "standard": {
@@ -147,12 +147,12 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "qwen21": {
         "base_models": {
             "Qwen Image 2.1": {
-                "file": "qwen_image_2.1_turbo_mxfp8_simple.safetensors",
+                "file": "qwen_image_2.1_turbo_int8_convrot.safetensors",
                 "combo_index": 0,
                 "combo_choice": "Qwen Image 2.1",
             },
             "Uncensored Omni": {
-                "file": "qwen-image-2.1-step90000-MXFP8-simple.safetensors",
+                "file": "qwen-image-2.1-step90000-INT8-ConvRot.safetensors",
                 "combo_index": 1,
                 "combo_choice": "Uncensored Omni",
             },
@@ -183,10 +183,9 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     # (4B) mirrors the saved workflow. Single-stage, so no variability entry.
     "moss": {
         "base_models": {
-            "MOSS Image SFT": {"file": "moss_image_sft_mxfp8_simple.safetensors"},
-            "MOSS Image SFT Clear": {"file": "moss_image_sft_clear_mxfp8.safetensors"},
-            "Kromoss BF16": {"file": "kromoss_bf16.safetensors"},
-            "Kromoss MXFP8": {"file": "kromoss_mxfp8_simple.safetensors"},
+            "MOSS Image SFT": {"file": "moss_image_sft_int8_convrot.safetensors"},
+            "Dirty Moss": {"file": "dirty-moss-mxfp8-simple.safetensors"},
+            "Kromoss INT8": {"file": "kromoss_int8_convrot.safetensors"},
         },
         "default_base_model": "MOSS Image SFT",
         "text_encoder": "Qwen3.5-4B_int8_convrot.safetensors",
