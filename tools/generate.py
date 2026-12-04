@@ -23,11 +23,14 @@ is evaluated: the inactive UNET + LoRA branch is never loaded (ComfyUI still
 validates both files). The sigma schedule pins the step count (8 normally, 9
 with variability), so the user ``steps`` value is ignored for this family.
 
-``moss_t2i.json`` is the MOSS-Image family graph. It is single-stage (KSampler)
-and carries its own text-encoder selector: a ``Custom Combo`` (Qwen 3.5 9B /
-4B) feeds a ``TwoWaySwitch`` that picks the matching ``CLIPLoader`` -- the 4B
-branch goes through ``MOSSSmallerEncoderAdapter``. ``build_moss_workflow``
-writes the chosen base checkpoint and text encoder into that graph.
+``moss_t2i.json`` is the MOSS-Image family graph and carries its own
+text-encoder selector: a ``Custom Combo`` (Qwen 3.5 9B / 4B) feeds a
+``TwoWaySwitch`` that picks the matching ``CLIPLoader`` -- the 4B branch goes
+through ``MOSSSmallerEncoderAdapter``. The same graph holds both modes: as
+with qwen21, ``Increase randomness`` wraps five switches (split step 0/1, the
+stage-2 latent and noise, and the derived step count) and the toggle is a node
+input, so ``build_moss_workflow`` writes the chosen checkpoint and encoder
+plus the mode into that one file.
 
 ``FAMILY_CONFIGS`` is the single source of truth for the family data.
 ``MODEL_CONFIGS`` and ``VARIABILITY_CONFIGS`` are derived views kept for
@@ -180,7 +183,8 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     # MOSS-Image: several checkpoints share the same architecture, VAE and
     # text encoders. The graph exposes a Custom Combo that switches between
     # the full Qwen 3.5 9B encoder and the 4B encoder + adapter; the default
-    # (4B) mirrors the saved workflow. Single-stage, so no variability entry.
+    # (4B) mirrors the saved workflow. The same graph carries the two-stage
+    # "Increase randomness" path (the toggle is a node input, like qwen21).
     "moss": {
         "base_models": {
             "MOSS Image SFT": {"file": "moss_image_sft_int8_convrot.safetensors"},
@@ -212,6 +216,18 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "scheduler": "simple",
             "sigma_selector_index": 1,
             "fixed_steps": False,
+        },
+        # "Increase randomness" lives in the SAME graph as the standard mode
+        # (the toggle is a node input, mirroring qwen21): stage 1 runs the
+        # first step with the initial conditioning, stage 2 the rest, and the
+        # graph derives the total as ``Base steps`` + 1 (its mathInt node).
+        # ``steps`` here is therefore the TOTAL budget of the mode; the node
+        # receives ``steps - 1``.
+        "variability": {
+            "workflow": MOSS_WORKFLOW_FILE,
+            "steps": 9,
+            "timestep_threshold": 0.11,
+            "divisible_by": 16,
         },
     },
 }
@@ -476,22 +492,57 @@ def resolve_qwen21_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
 def resolve_moss_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
     """Resolve the moss_t2i.json nodes by title.
 
-    The two CLIP loaders have distinct titles because both belong to the TE
-    selector (the inactive branch is kept intact).
+    The two CLIP loaders belong to the TE selector and must stay apart (the
+    inactive branch is kept intact), so they are resolved by their own titles
+    and exposed under the canonical keys used by the builder. The graphs are
+    edited by hand, so the historical/typo'd spellings still resolve (see
+    ``_MOSS_TE_TITLES``).
     """
-    return _resolve_nodes(workflow, [
+    nodes = _resolve_nodes(workflow, [
         "Load Diffusion Model",
         "Load VAE",
-        "Load CLIP (Qwen 3.5 9B)",
-        "Load CLIP (Qwen 3.5 4B)",
         "Custom Combo",
         "Flux Resolution Calc",
         "Aspect ratio",
         "Input prompt",
+        "Initial conditioning",
+        "ConditioningTimestepThreshold",
         "Power Lora Loader (rgthree)",
-        "KSampler",
+        "Base steps",
+        "Increase randomness",
+        "RandomNoise",
+        "CFG Guider 1",
+        "CFG Guider 2",
+        "KSamplerSelect 1",
+        "KSamplerSelect 2",
+        "BasicScheduler",
         "Random Preview Image",
     ])
+    for canonical, titles in _MOSS_TE_TITLES.items():
+        for title in titles:
+            try:
+                nodes[canonical] = _common.resolve_node(workflow, title)[1]
+                break
+            except WorkflowError:
+                continue
+        else:  # pragma: no cover - the last spelling raises with the titles
+            _common.resolve_node(workflow, titles[-1])
+    return nodes
+
+
+# The TE loaders' titles in moss_t2i.json. They are hand-edited, so the
+# builder resolves whichever spelling is present and keeps writing the
+# canonical keys "Load CLIP (Qwen 3.5 9B)" / "Load CLIP (Qwen 3.5 4B)".
+# Both encoders are Qwen 3.5: "Qwen 3 4B model" was a typo in the graph and
+# stays listed as an accepted alias.
+_MOSS_TE_TITLES: dict[str, tuple[str, ...]] = {
+    "Load CLIP (Qwen 3.5 9B)": ("Qwen 3.5 9B model", "Load CLIP (Qwen 3.5 9B)"),
+    "Load CLIP (Qwen 3.5 4B)": (
+        "Qwen 3.5 4B model",
+        "Qwen 3 4B model",
+        "Load CLIP (Qwen 3.5 4B)",
+    ),
+}
 
 
 def resolve_flux2_variability_workflow(workflow: dict[str, dict]) -> dict[str, dict]:
@@ -957,30 +1008,37 @@ def build_moss_workflow(
     lora_config: str = "[]",
     model: str = "",
     variability: bool = False,
+    initial_conditioning: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into the MOSS-Image graph (``moss_t2i.json``).
 
-    The graph is single-stage: ``base_model`` picks one of the family's
-    checkpoints, ``text_encoder`` picks one of its two encoders through the
-    ``Custom Combo`` + ``TwoWaySwitch`` pair, and the prompt/resolution/
-    steps/seed/LoRAs go into the usual nodes. CFG, sampler and scheduler stay
-    at the family config (also the workflow's defaults).
+    ``base_model`` picks one of the family's checkpoints and ``text_encoder``
+    one of its two encoders through the ``Custom Combo`` + ``TwoWaySwitch``
+    pair; the prompt/resolution/steps/seed/LoRAs go into the usual nodes.
+    CFG, sampler and scheduler stay at the family config (also the workflow's
+    defaults).
+
+    One graph covers both modes, like ``qwen_image_21.json``:
+    ``Increase randomness`` wraps five switches (the split step, the stage-2
+    latent and noise, and the step count). Stage 1 runs the first step with
+    the ``Initial conditioning`` text, stage 2 the rest, and the graph derives
+    the total as ``Base steps`` + 1 -- so ``steps`` is the TOTAL budget of the
+    mode and the node gets ``steps - 1`` in variability mode. Unlike Qwen's
+    two checkpoints, MOSS has no per-model schedule: a single
+    ``BasicScheduler`` feeds ``SplitSigmas``.
     """
     if family != MOSS_FAMILY:
         raise GenerateError(
             f"build_moss_workflow requires family={MOSS_FAMILY!r}, got {family!r}"
         )
-    if variability:
-        raise GenerateError(
-            "Increase randomness is not supported for the MOSS-Image family"
-        )
     cfg = MODEL_CONFIGS[family]
+    vcfg = VARIABILITY_CONFIGS[family]
     base_name, base_entry = resolve_base_model(family, base_model)
     te_name, te_entry = resolve_text_encoder(family, text_encoder)
     p = _normalize_params(
         prompt=prompt,
         steps=steps,
-        family_cfg=cfg,
+        family_cfg=vcfg if variability else cfg,
         megapixel=megapixel,
         aspect_ratio=aspect_ratio,
         seed=seed,
@@ -988,6 +1046,14 @@ def build_moss_workflow(
         model=model,
         seed_max=RANDOM_NOISE_SEED_MAX,
     )
+    if variability and p["steps"] < MIN_VARIABILITY_STEPS:
+        raise GenerateError(
+            f"steps must be >= {MIN_VARIABILITY_STEPS} in variability mode "
+            f"(stage 1 takes the first one), got {p['steps']}"
+        )
+    # The node holds the STANDARD count; the toggle's mathInt adds the extra
+    # step, so the request's number is what the two stages add up to.
+    base_steps = p["steps"] - 1 if variability else p["steps"]
 
     wf: dict[str, dict] = json.loads(json.dumps(workflow))  # deep copy
     nodes = resolve_moss_workflow(wf)
@@ -1008,16 +1074,28 @@ def build_moss_workflow(
     )
 
     _inject_resolution(nodes, p, megapixel, cfg["vae_scale_factor"])
-    _inject_prompt(nodes, p, title="Input prompt", key="value")
+    _inject_variability_conditioning(
+        nodes,
+        p,
+        initial_conditioning,
+        vcfg["timestep_threshold"],
+        prompt_title="Input prompt",
+        prompt_key="value",
+    )
     _inject_loras(nodes, p)
 
-    # Single-stage sampler: the workflow has no Steps/RandomNoise primitives,
-    # so the values go straight into KSampler.
-    nodes["KSampler"]["inputs"]["seed"] = p["seed"]
-    nodes["KSampler"]["inputs"]["steps"] = p["steps"]
-    nodes["KSampler"]["inputs"]["cfg"] = cfg["cfg"]
-    nodes["KSampler"]["inputs"]["sampler_name"] = cfg["sampler"]
-    nodes["KSampler"]["inputs"]["scheduler"] = cfg["scheduler"]
+    # Mode + schedule. ``Base steps`` feeds the ``Steps selector`` (Base steps
+    # vs its mathInt +1), the seed goes to the single shared ``RandomNoise``
+    # and both guiders take the family CFG (stage 1 runs on the raw UNET, so
+    # the LoRA loader keeps feeding stage 2 only, same as the other families).
+    nodes["Base steps"]["inputs"]["int"] = base_steps
+    nodes["Increase randomness"]["inputs"]["value"] = bool(variability)
+    nodes["RandomNoise"]["inputs"]["noise_seed"] = p["seed"]
+    nodes["CFG Guider 1"]["inputs"]["cfg"] = cfg["cfg"]
+    nodes["CFG Guider 2"]["inputs"]["cfg"] = cfg["cfg"]
+    nodes["KSamplerSelect 1"]["inputs"]["sampler_name"] = cfg["sampler"]
+    nodes["KSamplerSelect 2"]["inputs"]["sampler_name"] = cfg["sampler"]
+    nodes["BasicScheduler"]["inputs"]["scheduler"] = cfg["scheduler"]
 
     meta = {
         "family": family,
@@ -1029,9 +1107,13 @@ def build_moss_workflow(
         "reduced_w": p["reduced_w"],
         "reduced_h": p["reduced_h"],
         "steps": p["steps"],
+        "base_steps": base_steps,
         "seed": p["seed"],
         "megapixel": megapixel,
         "divisible_by": cfg["vae_scale_factor"],
+        "timestep_threshold": vcfg["timestep_threshold"],
+        "variability": bool(variability),
+        "fixed_steps": False,
         "workflow": "moss_t2i.json",
     }
     return wf, meta
@@ -1049,16 +1131,17 @@ def build_variability_workflow(
     lora_config: str = "[]",
     model: str = "",
     base_model: str = "",
+    text_encoder: str = "",
     initial_conditioning: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into a copy of the high-variability workflow.
 
     Z-Image Turbo and Krea 2 use ``dit_var.json`` (this function); FLUX.2 is
     dispatched to ``_build_flux2_variability_workflow`` because it uses the
-    Flux2Scheduler + SplitSigmas graph, and Qwen Image 2.1 to
-    ``build_qwen21_workflow`` (same file as its standard mode, the toggle
-    being a node input). The two-stage sampler technique is fixed in each
-    workflow and must NOT be overridden. Only the model stack,
+    Flux2Scheduler + SplitSigmas graph, and Qwen Image 2.1 / MOSS Image to
+    ``build_qwen21_workflow`` / ``build_moss_workflow`` (each one's standard
+    file, the toggle being a node input). The two-stage sampler technique is
+    fixed in each workflow and must NOT be overridden. Only the model stack,
     prompt, resolution, steps, seed, LoRAs, the model override, the initial
     conditioning and the family-specific first-step threshold are injected.
 
@@ -1068,6 +1151,22 @@ def build_variability_workflow(
     both stages — they split a single 0..N schedule. The LoRA loader feeds
     the second stage only, which is deliberate.
     """
+    if family == MOSS_FAMILY:
+        return build_moss_workflow(
+            workflow,
+            family=family,
+            base_model=base_model,
+            text_encoder=text_encoder,
+            variability=True,
+            prompt=prompt,
+            aspect_ratio=aspect_ratio,
+            megapixel=megapixel,
+            steps=steps,
+            seed=seed,
+            lora_config=lora_config,
+            model=model,
+            initial_conditioning=initial_conditioning,
+        )
     if family == QWEN21_FAMILY:
         return build_qwen21_workflow(
             workflow,
@@ -1178,22 +1277,19 @@ def generate_image(
     = its default) and is ignored by the families with a single encoder.
     ``variability=True`` (the "Increase randomness" advanced option) selects
     the two-stage high-variability workflow for the family: dit_var.json for
-    Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. Qwen Image 2.1 always
-    uses qwen_image_21.json, where the toggle is a node input.
+    Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. Qwen Image 2.1 and
+    MOSS Image always use their own file, where the toggle is a node input.
     ``initial_conditioning`` is the conditioning that replaces the prompt for
     the first timestep slice of that workflow (ignored otherwise).
     """
     if family == MOSS_FAMILY:
-        if variability:
-            raise GenerateError(
-                "Increase randomness is not supported for the MOSS-Image family"
-            )
         workflow = load_moss_workflow()
         wf, meta = build_moss_workflow(
             workflow,
             family=family,
             base_model=base_model,
             text_encoder=text_encoder,
+            variability=variability,
             prompt=prompt,
             aspect_ratio=aspect_ratio,
             megapixel=megapixel,
@@ -1201,6 +1297,7 @@ def generate_image(
             seed=seed,
             lora_config=lora_config,
             model=model,
+            initial_conditioning=initial_conditioning,
         )
     elif family == QWEN21_FAMILY:
         # Both modes share qwen_image_21.json: the toggle is a node input.

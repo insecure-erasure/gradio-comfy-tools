@@ -61,10 +61,11 @@ const FAMILY_DEFAULTS = {
   },
   // MOSS-Image: several checkpoints and a selectable TEXT ENCODER. The graph
   // exposes a Custom Combo (Qwen 3.5 9B / 4B) + TwoWaySwitch; the advanced
-  // modal renders it as its own dropdown. Single-stage: no varSteps entry, so
-  // "Increase randomness" is not offered for this family.
+  // modal renders it as its own dropdown. Its graph also carries the
+  // two-stage "Increase randomness" path, so the step budget grows by one
+  // (8 normally, 9 with the toggle — the graph derives base+1).
   moss: {
-    label: 'MOSS Image', steps: 8, vae: 16,
+    label: 'MOSS Image', steps: 8, vae: 16, varSteps: 9,
     textEncoders: ['Qwen 3.5 9B', 'Qwen 3.5 4B'],
     defaultTextEncoder: 'Qwen 3.5 4B',
   },

@@ -43,38 +43,6 @@
       "ver": "0.46.3"
     }
   },
-  "41": {
-    "inputs": {
-      "seed": 0,
-      "steps": 8,
-      "cfg": 1,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "denoise": 1,
-      "model": [
-        "52",
-        0
-      ],
-      "positive": [
-        "39",
-        0
-      ],
-      "negative": [
-        "54",
-        0
-      ],
-      "latent_image": [
-        "45",
-        0
-      ]
-    },
-    "class_type": "KSampler",
-    "_meta": {
-      "title": "KSampler",
-      "cnr_id": "comfy-core",
-      "ver": "0.46.3"
-    }
-  },
   "42": {
     "inputs": {
       "vae_name": "flux2-vae-small-bf16.safetensors"
@@ -107,7 +75,7 @@
   },
   "46": {
     "inputs": {
-      "text": " ",
+      "text": "",
       "clip": [
         "654:653",
         0
@@ -123,7 +91,7 @@
   "47": {
     "inputs": {
       "samples": [
-        "41",
+        "673",
         0
       ],
       "vae": [
@@ -145,7 +113,7 @@
       "start_percent": 0,
       "end_percent": 0.5,
       "model": [
-        "52",
+        "38",
         0
       ]
     },
@@ -174,7 +142,7 @@
       },
       "➕ Add Lora": "",
       "model": [
-        "38",
+        "48",
         0
       ]
     },
@@ -201,12 +169,12 @@
   },
   "655": {
     "inputs": {
-      "megapixel": "2.0",
+      "megapixel": "1.5",
       "aspect_ratio": "2:3 (Classic Portrait)",
       "divisible_by": "16",
       "custom_ratio": true,
       "custom_aspect_ratio": [
-        "656",
+        "679",
         0
       ]
     },
@@ -217,23 +185,264 @@
       "ver": "721492b66c9cede8ae23ae10615462ad80cfd061"
     }
   },
-  "656": {
+  "662": {
     "inputs": {
-      "string_a": "",
-      "string_b": "",
+      "value": false
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "Increase randomness",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "663": {
+    "inputs": {
+      "switch": [
+        "662",
+        0
+      ],
+      "on_false": [
+        "45",
+        0
+      ],
+      "on_true": [
+        "672",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Second sampler latent selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "664": {
+    "inputs": {
+      "step": [
+        "666:587",
+        0
+      ],
+      "sigmas": [
+        "671",
+        0
+      ]
+    },
+    "class_type": "SplitSigmas",
+    "_meta": {
+      "title": "SplitSigmas",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "665": {
+    "inputs": {
+      "switch": [
+        "662",
+        0
+      ],
+      "on_false": [
+        "677",
+        0
+      ],
+      "on_true": [
+        "668",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Second sampler noise selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "668": {
+    "inputs": {},
+    "class_type": "DisableNoise",
+    "_meta": {
+      "title": "DisableNoise",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "671": {
+    "inputs": {
+      "scheduler": "simple",
+      "steps": [
+        "667:586",
+        0
+      ],
+      "denoise": 1,
+      "model": [
+        "52",
+        0
+      ]
+    },
+    "class_type": "BasicScheduler",
+    "_meta": {
+      "title": "BasicScheduler",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "672": {
+    "inputs": {
+      "noise": [
+        "677",
+        0
+      ],
+      "guider": [
+        "674",
+        0
+      ],
+      "sampler": [
+        "676",
+        0
+      ],
+      "sigmas": [
+        "664",
+        0
+      ],
+      "latent_image": [
+        "45",
+        0
+      ]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "SamplerCustomAdvanced 1",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "673": {
+    "inputs": {
+      "noise": [
+        "665",
+        0
+      ],
+      "guider": [
+        "675",
+        0
+      ],
+      "sampler": [
+        "678",
+        0
+      ],
+      "sigmas": [
+        "664",
+        1
+      ],
+      "latent_image": [
+        "663",
+        0
+      ]
+    },
+    "class_type": "SamplerCustomAdvanced",
+    "_meta": {
+      "title": "SamplerCustomAdvanced 2",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "674": {
+    "inputs": {
+      "cfg": 1,
+      "model": [
+        "48",
+        0
+      ],
+      "positive": [
+        "669:535",
+        0
+      ],
+      "negative": [
+        "54",
+        0
+      ]
+    },
+    "class_type": "CFGGuider",
+    "_meta": {
+      "title": "CFG Guider 1",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "675": {
+    "inputs": {
+      "cfg": 1,
+      "model": [
+        "52",
+        0
+      ],
+      "positive": [
+        "39",
+        0
+      ],
+      "negative": [
+        "54",
+        0
+      ]
+    },
+    "class_type": "CFGGuider",
+    "_meta": {
+      "title": "CFG Guider 2",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "676": {
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "KSamplerSelect 1",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "677": {
+    "inputs": {
+      "noise_seed": 0
+    },
+    "class_type": "RandomNoise",
+    "_meta": {
+      "title": "RandomNoise",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "678": {
+    "inputs": {
+      "sampler_name": "euler"
+    },
+    "class_type": "KSamplerSelect",
+    "_meta": {
+      "title": "KSamplerSelect 2",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "679": {
+    "inputs": {
+      "string_a": "2",
+      "string_b": "3",
       "delimiter": ":"
     },
     "class_type": "StringConcatenate",
     "_meta": {
       "title": "Aspect ratio",
       "cnr_id": "comfy-core",
-      "ver": "0.46.3"
+      "ver": "0.27.0"
     }
   },
   "654:651": {
     "inputs": {
-      "choice": "Qwen 3.5 4B",
-      "index": 1,
+      "choice": "Qwen 3.5 9B",
+      "index": 0,
       "option1": "Qwen 3.5 9B",
       "option2": "Qwen 3.5 4B",
       "option3": ""
@@ -269,7 +478,7 @@
     },
     "class_type": "CLIPLoader",
     "_meta": {
-      "title": "Load CLIP (Qwen 3.5 9B)",
+      "title": "Qwen 3.5 9B model",
       "cnr_id": "comfy-core",
       "ver": "0.46.3"
     }
@@ -282,7 +491,7 @@
     },
     "class_type": "CLIPLoader",
     "_meta": {
-      "title": "Load CLIP (Qwen 3.5 4B)",
+      "title": "Qwen 3.5 4B model",
       "cnr_id": "comfy-core",
       "ver": "0.46.3"
     }
@@ -322,6 +531,181 @@
       "title": "Qwen 3.5 selector",
       "cnr_id": "controlaltai-nodes",
       "ver": "721492b66c9cede8ae23ae10615462ad80cfd061"
+    }
+  },
+  "666:582": {
+    "inputs": {
+      "int": 0
+    },
+    "class_type": "Primitive integer [Crystools]",
+    "_meta": {
+      "title": "🪛 Primitive integer",
+      "cnr_id": "ComfyUI-Crystools",
+      "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
+    }
+  },
+  "666:583": {
+    "inputs": {
+      "int": 1
+    },
+    "class_type": "Primitive integer [Crystools]",
+    "_meta": {
+      "title": "🪛 Primitive integer",
+      "cnr_id": "ComfyUI-Crystools",
+      "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
+    }
+  },
+  "666:587": {
+    "inputs": {
+      "switch": [
+        "662",
+        0
+      ],
+      "on_false": [
+        "666:582",
+        0
+      ],
+      "on_true": [
+        "666:583",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Initial step selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "667:586": {
+    "inputs": {
+      "switch": [
+        "662",
+        0
+      ],
+      "on_false": [
+        "667:661",
+        0
+      ],
+      "on_true": [
+        "667:660",
+        0
+      ]
+    },
+    "class_type": "ComfySwitchNode",
+    "_meta": {
+      "title": "Steps selector",
+      "cnr_id": "comfy-core",
+      "ver": "0.46.3"
+    }
+  },
+  "667:660": {
+    "inputs": {
+      "a": [
+        "667:661",
+        0
+      ],
+      "b": 1,
+      "operation": "add"
+    },
+    "class_type": "easy mathInt",
+    "_meta": {
+      "title": "Math Int",
+      "cnr_id": "comfyui-easy-use",
+      "ver": "1.3.6"
+    }
+  },
+  "667:661": {
+    "inputs": {
+      "int": 8
+    },
+    "class_type": "Primitive integer [Crystools]",
+    "_meta": {
+      "title": "Base steps",
+      "cnr_id": "ComfyUI-Crystools",
+      "ver": "2f18256c5b5063937106f29a8e0a7db3ae3869b7"
+    }
+  },
+  "669:534": {
+    "inputs": {
+      "start": [
+        "669:536",
+        0
+      ],
+      "end": 1,
+      "conditioning": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "ConditioningSetTimestepRange",
+    "_meta": {
+      "title": "ConditioningSetTimestepRange",
+      "cnr_id": "comfy-core",
+      "ver": "0.27.0"
+    }
+  },
+  "669:536": {
+    "inputs": {
+      "value": 0.11
+    },
+    "class_type": "FloatConstant",
+    "_meta": {
+      "title": "ConditioningTimestepThreshold",
+      "cnr_id": "comfyui-kjnodes",
+      "ver": "1.3.1"
+    }
+  },
+  "669:532": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "654:653",
+        0
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Initial conditioning",
+      "cnr_id": "comfy-core",
+      "ver": "0.27.0"
+    }
+  },
+  "669:533": {
+    "inputs": {
+      "start": 0,
+      "end": [
+        "669:536",
+        0
+      ],
+      "conditioning": [
+        "669:532",
+        0
+      ]
+    },
+    "class_type": "ConditioningSetTimestepRange",
+    "_meta": {
+      "title": "ConditioningSetTimestepRange",
+      "cnr_id": "comfy-core",
+      "ver": "0.27.0"
+    }
+  },
+  "669:535": {
+    "inputs": {
+      "conditioning_1": [
+        "669:533",
+        0
+      ],
+      "conditioning_2": [
+        "669:534",
+        0
+      ]
+    },
+    "class_type": "ConditioningCombine",
+    "_meta": {
+      "title": "Conditioning (Combine)",
+      "cnr_id": "comfy-core",
+      "ver": "0.27.0"
     }
   }
 }

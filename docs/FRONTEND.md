@@ -200,11 +200,12 @@ Toolbar (nav): Model dropdown + ⚙️ + ↺.
 | FLUX.2 Klein | FLUX.2 Klein | 6 | 16 |
 | Z-Image Turbo | Z-Image Turbo | 9 | 16 |
 | Qwen Image 2.1 | Qwen Image 2.1 (default) · Uncensored Omni | 8 (locked) | 16 |
-| MOSS Image | MOSS Image SFT (default) · Dirty Moss · Kromoss INT8 | 8 | 16 |
+| MOSS Image | MOSS Image SFT (default) · Dirty Moss · Kromoss INT8 | 8 (9 with randomness) | 16 |
 
 With **Increase randomness** enabled the step budget and rounding come from
 the variability config instead: Z-Image Turbo 10 steps / 16, Krea 2 9 steps /
-16, FLUX.2 7 steps / 16, Qwen Image 2.1 9 steps / 16.
+16, FLUX.2 7 steps / 16, Qwen Image 2.1 9 steps / 16, MOSS Image 9 steps / 16
+(its stepper stays editable: the number sent is the TOTAL of the two stages).
 
 The per-family defaults (labels, auto steps, VAE scale, variability step
 budget, `fixedSteps`) come from `FAMILY_DEFAULTS` in `static/js/state.js`, the

@@ -78,6 +78,7 @@ test('other families keep the stepper editable', () => {
     ['krea2', 8, 9],
     ['zimage', 9, 10],
     ['flux2', 6, 7],
+    ['moss', 8, 9],
   ]) {
     const input = sync(family, false);
     assert.strictEqual(input.value, String(steps), family);

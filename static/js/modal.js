@@ -83,8 +83,8 @@ function videoFields() {
 
 // Fields for the Generate tab. The "Increase randomness" toggle only makes
 // sense for the families whose variability technique is supported
-// (VARIABILITY_FAMILIES: Z-Image Turbo, Krea 2, FLUX.2, Qwen Image 2.1); for
-// the rest the option is hidden entirely.
+// (VARIABILITY_FAMILIES: Z-Image Turbo, Krea 2, FLUX.2, Qwen Image 2.1, MOSS
+// Image); for the rest the option is hidden entirely.
 function generateFields() {
   const family = toolbarValues.genFamily;
   const defaults = FAMILY_DEFAULTS[family] || {};

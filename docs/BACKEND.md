@@ -230,9 +230,11 @@ Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `S
 modes run `workflows/qwen_image_21.json`, a single graph with TWO checkpoints
 and an `Increase randomness` input. See "qwen_image_21 mapping" below.
 
-**MOSS Image** (`moss`) also has its own single-stage graph,
-`workflows/moss_t2i.json`. It carries four checkpoints and a selectable text
-encoder; `generate_image()` dispatches it to `build_moss_workflow`.
+**MOSS Image** (`moss`) also has its own graph,
+`workflows/moss_t2i.json`. It carries three checkpoints and a selectable text
+encoder, and the same file holds both modes (as with Qwen, the
+`Increase randomness` toggle is a node input); `generate_image()` dispatches
+it to `build_moss_workflow`.
 
 **A family groups the checkpoints that can run its workflow**:
 `FAMILY_CONFIGS[family]["base_models"]` maps a display name to the model file
@@ -301,7 +303,8 @@ whatever number reaches the graph. `FAMILY_CONFIGS[...]["standard"]
 `FAMILY_DEFAULTS.fixedSteps`) makes the GUI lock the 👣 stepper and the builder
 discard the requested `steps`, so the UI never shows a value that will not run.
 
-**Increase randomness (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1)**
+**Increase randomness (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1 /
+MOSS Image)**
 
 When the advanced checkbox is on (and the family supports it), the request
 builds a two-stage variability workflow instead of `smart_generate_image.json`
@@ -332,6 +335,14 @@ builds a two-stage variability workflow instead of `smart_generate_image.json`
   schedule, stage 2 continues from its latent with `DisableNoise`; with the
   toggle off, `SplitSigmas(step=0)` leaves stage 1 with no step to run, so
   stage 2 samples the whole schedule from the empty latent.
+- **MOSS Image** → `workflows/moss_t2i.json`, the SAME file as its standard
+  mode and the same topology as Qwen's (a single `BasicScheduler` feeds
+  `SplitSigmas`, the toggle drives the split step 0/1 plus the stage-2
+  latent/noise switches). The difference is the step budget: this family's
+  stepper is editable, so the request's `steps` is the TOTAL and the
+  `Base steps` node receives `steps - 1`, which the graph's `Math Int (+1)`
+  turns back into the requested count. `steps` below 2 is rejected (stage 1
+  needs one step to run).
 
 Removing the prompt's lock on the very first step makes the seed change the
 image far more than the single-stage workflow. Per-family knobs
@@ -344,6 +355,7 @@ view):
 | Krea 2 | `dit_var.json` | krea2_turbo_mixed_nvfp4 / qwen3_vl_4b_mxfp8 / qwen_image_vae | 9 | 0.112 | 16 |
 | FLUX.2 Klein | `flux2_var.json` | flux-2-klein-9b-nvfp4 / qwen3_8b_nvfp4 / flux2-vae-small-bf16 | 7 | 0.13 | 16 |
 | Qwen Image 2.1 (both checkpoints) | `qwen_image_21.json` | turbo or Omni / qwen3_vl_8b_nvfp4 / texture_fix_vae_for_qwen_image_2.1_bf16 | 9 | 0.11 | 16 |
+| MOSS Image (all checkpoints, either encoder) | `moss_t2i.json` | moss_image_sft_int8_convrot / dirty-moss-mxfp8-simple / kromoss_int8_convrot + qwen35_4b_int8_convrot (or qwen35_9b_nvfp4_mxfp8) / flux2-vae-small-bf16 | 9 | 0.11 | 16 |
 
 Why 16: the official Krea-2 inference code aligns width/height to a multiple
 of 16 (Qwen-Image VAE 8× × Krea-2 patch size 2), and FLUX.2 uses a 16× VAE
@@ -413,30 +425,37 @@ uint64 range. Every tool preserves the max of its target node (uint64 for
 RandomNoise/KSampler, `2^50` for EasySeed, uint32 for SeedVR2). Stage 2 uses
 `DisableNoise`, so it has no seed of its own.
 
-**moss_t2i mapping** (MOSS Image — single-stage, no `Increase randomness`):
+**moss_t2i mapping** (MOSS Image — both modes, like Qwen):
 
 | UI control | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model dropdown | `family` (moss) | `Load VAE` / `Load CLIP (Qwen 3.5 9B)` / `Load CLIP (Qwen 3.5 4B)` |
+| Model dropdown | `family` (moss) | `Load VAE` / `Qwen 3.5 9B model` / `Qwen 3.5 4B model` |
 | Modal: **Model** | `base_model` (exact filename) | `Load Diffusion Model` |
 | Modal: **Text encoder** | `text_encoder` (name or file) | `Custom Combo` (index/choice) → `Math Int (+1)` → `Qwen 3.5 selector` (`TwoWaySwitch`) |
 | Prompt | `prompt` | `Input prompt` (primitive) → `Positive Prompt` / `Negative Prompt` |
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Flux 2 Latent` |
-| 👣 Steps | `steps` (1–50; 0 = 8) | `KSampler.steps` |
-| Seed + 🎲 | `seed` (uint64) | `KSampler.seed` |
-| LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (its `moss/` directory is the LoRA filter) |
+| 👣 Steps | `steps` (1–50; 0 = 8) | `Base steps` (primitive). With variability on, the request is the TOTAL and the node gets `steps - 1`: the `Steps selector` picks between `Base steps` and its `Math Int (+1)` |
+| Seed + 🎲 | `seed` (uint64) | `RandomNoise` (shared by both stages) |
+| LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (its `moss/` directory is the LoRA filter; it feeds stage 2 only) |
+| Modal: Increase randomness | `variability` | `Increase randomness` (`662`) → `Initial step selector` (split step 0/1), `Steps selector`, `Second sampler latent selector`, `Second sampler noise selector` (`DisableNoise`) |
+| Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (same timestep-gated `ConditioningCombine` as the other variability graphs) |
+| — (per family) | — | `ConditioningTimestepThreshold`: 0.11 |
 | *(API/CLI only)* free-form model file | `model` | `Load Diffusion Model` |
-| — (fixed in JSON) | — | CFG 1, euler/simple, `SkipLayerGuidanceDiTSimple`; the negative prompt stays in the graph and is zeroed by `Conditioning Zero Out` |
+| — (fixed in JSON) | — | CFG 1 on both guiders, euler/simple, `SkipLayerGuidanceDiTSimple` (stage 1 only); the negative prompt stays in the graph and is zeroed by `Conditioning Zero Out` |
 
-Unlike Qwen's `ImpactSwitch`, MOSS uses `TwoWaySwitch`: ComfyUI evaluates
-both inputs, so whichever encoder is selected, both CLIP files must exist on
-the server (they are the same family assets). `variability` is rejected for
-this family (`400`).
+Unlike Qwen's `ImpactSwitch`, the text-encoder selector is a `TwoWaySwitch`:
+ComfyUI evaluates both inputs, so whichever encoder is selected, both CLIP
+files must exist on the server (they are the same family assets). The TE
+loaders keep distinct titles so the builder can address each branch; both
+encoders are Qwen 3.5, so the 4B one is titled `Qwen 3.5 4B model` (the older
+`Qwen 3 4B model` spelling is still accepted as an alias by
+`resolve_moss_workflow()`).
 
 The sampler/scheduler/shift/cfg and the model routing (stage 1 uses the raw
 UNET, stage 2 the LoRA-adjusted one) are **fixed by the technique** and are
-never overridden. `variability` with any other family is rejected (`400`).
+never overridden. `variability` for a family without a two-stage technique is
+rejected (`400`).
 
 ### 5.2 Edit ✏️ — `edit_image.json` (FLUX.2) / `qwen_image_21_edit.json` (Qwen 2.1)
 

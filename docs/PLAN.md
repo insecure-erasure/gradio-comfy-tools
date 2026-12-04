@@ -30,7 +30,8 @@ expected result. Do not move to the next phase until the user validates it.
 | A10 | Adjust: `tools/adjust.py` + `adjust_image.json` + `mode="adjust"` in Edit; one LayerColor node, brightness/contrast/saturation panel, compare + gallery | ✅ |
 | A11 | Generate · Qwen Image 2.1: `qwen_image_21.json` + `qwen21` family with two checkpoints (`base_models`), `resolve_base_model()`, `GET /api/diffusion-models?family=`, ⚙️ `Model` per family, fixed 8/9 steps | ✅ |
 | A12 | Edit · Qwen Image 2.1: `qwen_image_21_edit.json` + `family`/`base_model` on `POST /api/edit`; ColorMatch and Outpaint disabled for that family; restore (prompt + LoRA) composed inside both edit graphs; VAE forced to the family's texture-fix one | ✅ |
-| A13 | Generate · MOSS Image: `moss_t2i.json` + `moss` family with four checkpoints (`base_models`) and a selectable text encoder (`text_encoders`), `resolve_text_encoder()`, `text_encoder` on `POST /api/generate`, ⚙️ **Text encoder** dropdown, `moss/` LoRA filter | ✅ |
+| A13 | Generate · MOSS Image: `moss_t2i.json` + `moss` family with three checkpoints (`base_models`) and a selectable text encoder (`text_encoders`), `resolve_text_encoder()`, `text_encoder` on `POST /api/generate`, ⚙️ **Text encoder** dropdown, `moss/` LoRA filter | ✅ |
+| A14 | Generate · MOSS Image, "Increase randomness": the two-stage path lives in `moss_t2i.json` itself (toggle + `SplitSigmas`, like `qwen_image_21.json`), with `variability` config, `steps` read as the TOTAL of both stages and `initial_conditioning` support | ✅ |
 
 Details of each A-phase remain below as reference (input contracts, per-node
 injections, manual validation steps). A11/A12 are documented in

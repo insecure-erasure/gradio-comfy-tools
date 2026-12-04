@@ -12,6 +12,7 @@ from tools.generate import (
     FAMILY_OPTIONS,
     MAX_STEPS,
     MODEL_CONFIGS,
+    MOSS_FAMILY,
     QWEN21_FAMILY,
     RANDOM_NOISE_SEED_MAX,
     VARIABILITY_CONFIGS,
@@ -19,17 +20,20 @@ from tools.generate import (
     VARIABILITY_FAMILIES,
     VARIABILITY_WORKFLOW_FILES,
     build_qwen21_workflow,
+    build_moss_workflow,
     family_model_files,
     installed_family_models,
     build_variability_workflow,
     build_workflow,
     load_qwen21_workflow,
+    load_moss_workflow,
     load_variability_workflow,
     load_workflow,
     normalize_aspect_ratio,
     resolve_base_model,
     resolve_flux2_variability_workflow,
     resolve_qwen21_workflow,
+    resolve_moss_workflow,
     resolve_variability_workflow,
     resolve_workflow,
     GenerateError,
@@ -434,7 +438,7 @@ def test_flux2_variability_deep_copy_not_mutating_source(fvwf):
 
 
 def test_variability_family_configs_cover_supported_families():
-    assert set(VARIABILITY_CONFIGS) == {"zimage", "krea2", "flux2", "qwen21"}
+    assert set(VARIABILITY_CONFIGS) == {"zimage", "krea2", "flux2", "qwen21", "moss"}
     assert set(VARIABILITY_FAMILIES) == set(VARIABILITY_CONFIGS)
     assert VARIABILITY_FAMILY in VARIABILITY_CONFIGS
 
@@ -480,6 +484,7 @@ def test_family_default_steps():
         "krea2": 9,
         "flux2": 7,
         "qwen21": 9,
+        "moss": 9,
     }
     # fixed_steps marks the families whose sigma schedule pins the count
     assert {f for f in MODEL_CONFIGS if MODEL_CONFIGS[f]["fixed_steps"]} == {"qwen21"}
@@ -943,3 +948,141 @@ def test_qwen21_switches_are_lazy_impact_switches(qwf):
         "Qwen 2.1 / Chatrlabs Omni (model)",
         "Qwen 2.1 / Chatrlabs Omni (sigmas)",
     }
+
+
+# --------------------------------------------------------------------------- #
+# MOSS Image (moss_t2i.json) — own text-encoder selector; one graph for both
+# modes, like qwen21 (the toggle is a node input and the step count is
+# derived as Base steps + 1).
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def mwf():
+    return load_moss_workflow()
+
+
+def _moss_steps_plus_one(workflow: dict) -> dict:
+    """The ``Math Int`` that adds 1 to ``Base steps`` (variability count)."""
+    base = resolve_moss_workflow(workflow)["Base steps"]
+    for node in workflow.values():
+        if not isinstance(node, dict) or node.get("class_type") != "easy mathInt":
+            continue
+        source = node["inputs"].get("a")
+        if isinstance(source, (list, tuple)) and source and workflow.get(str(source[0])) is base:
+            return node
+    raise AssertionError("Math Int (+1) fed by Base steps not found")
+
+
+def test_moss_resolve_titles(mwf):
+    nodes = resolve_moss_workflow(mwf)
+    for t in [
+        "Load Diffusion Model",
+        "Load VAE",
+        "Custom Combo",
+        "Aspect ratio",
+        "Flux Resolution Calc",
+        "Input prompt",
+        "Initial conditioning",
+        "ConditioningTimestepThreshold",
+        "Power Lora Loader (rgthree)",
+        "Base steps",
+        "Increase randomness",
+        "RandomNoise",
+        "Load CLIP (Qwen 3.5 9B)",
+        "Load CLIP (Qwen 3.5 4B)",
+        "Random Preview Image",
+    ]:
+        assert t in nodes, f"missing node {t}"
+
+
+def test_moss_te_loader_titles(mwf):
+    """Both encoders are Qwen 3.5; the loaders' titles say so."""
+    titles = {
+        node.get("_meta", {}).get("title")
+        for node in mwf.values()
+        if isinstance(node, dict)
+    }
+    assert {"Qwen 3.5 9B model", "Qwen 3.5 4B model"} <= titles
+    # The old typo'd spelling is gone from the graph (still an accepted alias).
+    assert "Qwen 3 4B model" not in titles
+
+
+def test_moss_family_configs():
+    cfg = FAMILY_CONFIGS[MOSS_FAMILY]
+    assert cfg["clip_type"] == "moss_image"
+    assert cfg["standard"]["steps"] == 8
+    assert cfg["standard"]["fixed_steps"] is False
+    # The graph derives the extra step, so the configured variability budget
+    # is the TOTAL and the node receives one less (unlike qwen21, whose sigma
+    # schedule pins the count).
+    assert cfg["variability"]["steps"] == cfg["standard"]["steps"] + 1
+    assert cfg["variability"]["workflow"] == "workflows/moss_t2i.json"
+    assert cfg["variability"]["divisible_by"] == cfg["standard"]["vae_scale_factor"]
+    assert cfg["text_encoders"]["Qwen 3.5 4B"]["combo_index"] == 1
+
+
+def test_moss_standard_mode(mwf):
+    built, meta = build_moss_workflow(mwf, prompt="hi", seed=5, steps=6)
+    nodes = resolve_moss_workflow(built)
+    assert meta["variability"] is False
+    assert (meta["steps"], meta["base_steps"]) == (6, 6)
+    assert nodes["Increase randomness"]["inputs"]["value"] is False
+    assert nodes["Base steps"]["inputs"]["int"] == 6
+    assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 5
+    assert nodes["Input prompt"]["inputs"]["value"] == "hi"
+    assert meta["model"] == "moss_image_sft_int8_convrot.safetensors"
+    # The step count is NOT derived when the toggle is off.
+    assert _moss_steps_plus_one(built)["inputs"]["b"] == 1
+
+
+def test_moss_variability_mode(mwf):
+    built, meta = build_moss_workflow(
+        mwf, prompt="hi", seed=5, variability=True, initial_conditioning="  blur  "
+    )
+    nodes = resolve_moss_workflow(built)
+    assert meta["variability"] is True
+    assert meta["timestep_threshold"] == 0.11
+    # Default budget of the mode: 9 total, written as Base steps 8.
+    assert (meta["steps"], meta["base_steps"]) == (9, 8)
+    assert nodes["Increase randomness"]["inputs"]["value"] is True
+    assert nodes["Base steps"]["inputs"]["int"] == 8
+    assert nodes["Input prompt"]["inputs"]["value"] == "hi"
+    assert nodes["Initial conditioning"]["inputs"]["text"] == "blur"
+    assert nodes["ConditioningTimestepThreshold"]["inputs"]["value"] == 0.11
+    assert nodes["RandomNoise"]["inputs"]["noise_seed"] == 5
+
+
+def test_moss_variability_honours_steps(mwf):
+    # The request's number is the TOTAL of both stages, so the node gets -1.
+    built, meta = build_moss_workflow(mwf, prompt="hi", variability=True, steps=5)
+    assert meta["steps"] == 5
+    assert resolve_moss_workflow(built)["Base steps"]["inputs"]["int"] == 4
+
+
+def test_moss_variability_rejects_single_step(mwf):
+    with pytest.raises(GenerateError):
+        build_moss_workflow(mwf, prompt="hi", variability=True, steps=1)
+
+
+def test_moss_variability_via_dispatch(mwf):
+    built, meta = build_variability_workflow(mwf, family=MOSS_FAMILY, prompt="hi")
+    assert meta["variability"] is True
+    assert meta["workflow"] == "moss_t2i.json"
+    assert resolve_moss_workflow(built)["Increase randomness"]["inputs"]["value"] is True
+
+
+def test_moss_text_encoder_selection(mwf):
+    built, meta = build_moss_workflow(mwf, prompt="hi", text_encoder="Qwen 3.5 9B")
+    nodes = resolve_moss_workflow(built)
+    assert meta["text_encoder_index"] == 0
+    assert meta["text_encoder_file"] == "qwen35_9b_nvfp4_mxfp8.safetensors"
+    assert nodes["Load CLIP (Qwen 3.5 9B)"]["inputs"]["clip_name"] == (
+        "qwen35_9b_nvfp4_mxfp8.safetensors"
+    )
+    # The unselected branch keeps its own file (no leak).
+    assert nodes["Load CLIP (Qwen 3.5 4B)"]["inputs"]["clip_name"] == (
+        "qwen35_4b_int8_convrot.safetensors"
+    )
+    combo = nodes["Custom Combo"]["inputs"]
+    assert (combo["index"], combo["choice"]) == (0, "Qwen 3.5 9B")
+    with pytest.raises(GenerateError):
+        build_moss_workflow(mwf, prompt="hi", text_encoder="qwen3_8b_nvfp4.safetensors")
