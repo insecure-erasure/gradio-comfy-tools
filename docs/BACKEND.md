@@ -271,6 +271,21 @@ encoder** select shows those names.
 | Qwen Image 2.1 | `Qwen Image 2.1` → qwen_image_2.1_turbo_int8_convrot (combo 0) · `Uncensored Omni` → qwen-image-2.1-step90000-INT8-ConvRot + omni turbo LoRA (combo 1) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
 | MOSS Image | `MOSS Image SFT` → moss_image_sft_int8_convrot (default) · `Dirty Moss` → dirty-moss-mxfp8-simple · `Kromoss INT8` → kromoss_int8_convrot | **selectable**: Qwen 3.5 4B + adapter (default) / Qwen 3.5 9B | flux2-vae-small-bf16 | 16 | 1.0 | 8 | euler | simple |
 
+**Optional — alternative text encoders (NOT integrated).** The server also
+holds two `w4a8` variants of encoders this table already uses; neither is
+wired up (no family declares them, so nothing in the UI offers them):
+
+| Encoder in use | `w4a8` variant on the server | What integrating it needs |
+|---|---|---|
+| `qwen3_vl_8b_nvfp4` (Qwen Image 2.1, single fixed encoder) | `qwen3_vl_8b_w4a8.safetensors` | the family has no `text_encoders` map and neither `qwen_image_21.json` nor `qwen_image_21_edit.json` has a TE switch: either replace the file outright, or add a selector node to both graphs + the map |
+| `qwen35_9b_nvfp4_mxfp8` (MOSS Image, "Qwen 3.5 9B" option) | `qwen35_9b_w4a8_gptq.safetensors` | the selector already exists, but `moss_t2i.json`'s `Custom Combo` has only two choices (`option3` is empty): needs a third `CLIPLoader` branch and a `combo_index: 2` entry |
+
+Nothing else in `text_encoders/` is an alternative for this app: the
+`Qwen3.5-9B/model.safetensors-0000N-of-00004` shards are the same 9B in HF
+layout (not loadable by `CLIPLoader`), and
+`ViT-L-14-TEXT-detail-improved-hiT-GmP-TE-only-HF` is an SDXL/SD3-style CLIP
+that no family here uses. Tracked as item 3 in `docs/TODO.md`.
+
 `steps` accepts **1–50** (`MIN_STEPS` / `MAX_STEPS`). The ceiling covers
 undistilled checkpoints: FLUX.2 \[klein] Base is not step-distilled and BFL
 recommends ~50 steps for it, while the distilled families here default to 6–9.

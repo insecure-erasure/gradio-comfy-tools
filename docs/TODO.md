@@ -55,3 +55,44 @@ source.
 
 **Acceptance.** An input above 1 MP runs clamped (aspect ratio preserved,
 multiple-of-16), and an input below it renders at its native size.
+
+## 3. Optional — integrate the `w4a8` text-encoder variants
+
+**Why.** The ComfyUI server holds two 4-bit-weight / 8-bit-activation (`w4a8`)
+variants of encoders the app already uses. They are unused today: no family
+declares them, so they never reach a workflow. Integrating them is a
+nice-to-have (lower VRAM / faster encode), not a fix — nothing is broken.
+
+**What is wanted.** Nothing, unless the trade-off is worth an extra option:
+
+- **MOSS Image**, "Qwen 3.5 9B" option → `qwen35_9b_w4a8_gptq.safetensors`
+  (variant of `qwen35_9b_nvfp4_mxfp8`).
+- **Qwen Image 2.1** → `qwen3_vl_8b_w4a8.safetensors` (variant of
+  `qwen3_vl_8b_nvfp4`, the family's single fixed encoder).
+
+**Where / cost.**
+
+- MOSS is the cheap one: the ⚙️ **Text encoder** select already exists and is
+  fed by the family payload, so the frontend needs nothing. The graph must
+  grow a third branch: `moss_t2i.json`'s `Custom Combo` has two choices today
+  (`option3` is empty) and each choice feeds a `CLIPLoader` through the
+  `TwoWaySwitch`; add a third `CLIPLoader` + `option3` + the corresponding
+  switch input, then a `FAMILY_CONFIGS["moss"]["text_encoders"]` entry with
+  `combo_index: 2`.
+- Qwen Image 2.1 is the expensive one: `FAMILY_CONFIGS["qwen21"]` has a plain
+  `text_encoder` (no map) and neither `qwen_image_21.json` nor
+  `qwen_image_21_edit.json` has a TE selector, so it is either a straight
+  replacement of the filename in `tools/generate.py` + the `clip_name` of both
+  graphs, or a new selector node in both graphs plus the `text_encoders` map.
+  Note the same encoder serves Generate and Edit (including Restore/Extend),
+  so the choice must be made for the whole family, not per tool.
+
+**Not candidates.** `Qwen3.5-9B/model.safetensors-0000N-of-00004` (the same 9B
+split into four HF shards — `CLIPLoader` expects one flattened
+`.safetensors`) and
+`ViT-L-14-TEXT-detail-improved-hiT-GmP-TE-only-HF.safetensors` (an SDXL/SD3
+style CLIP that no family of this app uses).
+
+**Acceptance.** If implemented, both variants appear as extra choices without
+changing the defaults (Qwen 3.5 4B for MOSS, `qwen3_vl_8b_nvfp4` for Qwen
+Image 2.1), and `dev/check_env.py` stays green.
