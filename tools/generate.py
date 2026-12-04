@@ -74,7 +74,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "Z-Image Turbo": {"file": "z_image_turbo_int8_convrot.safetensors"},
         },
         "default_base_model": "Z-Image Turbo",
-        "text_encoder": "qwen3_4b_instruct_2507_mxfp8.safetensors",
+        "text_encoder": "qwen3_4b_int8_convrot_fp16emixed.safetensors",
         "vae": "Z-Image_half_natural_vae.safetensors",
         "clip_type": "lumina2",
         "standard": {
@@ -98,7 +98,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "Krea 2": {"file": "krea2_turbo_mixed_nvfp4.safetensors"},
         },
         "default_base_model": "Krea 2",
-        "text_encoder": "qwen3_vl_4b_instruct_mxfp8.safetensors",
+        "text_encoder": "qwen3_vl_4b_mxfp8.safetensors",
         "vae": "qwen_image_vae.safetensors",
         "clip_type": "krea2",
         "standard": {
@@ -188,7 +188,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
             "Kromoss INT8": {"file": "kromoss_int8_convrot.safetensors"},
         },
         "default_base_model": "MOSS Image SFT",
-        "text_encoder": "Qwen3.5-4B_int8_convrot.safetensors",
+        "text_encoder": "qwen35_4b_int8_convrot.safetensors",
         "text_encoders": {
             "Qwen 3.5 9B": {
                 "file": "qwen35_9b_nvfp4_mxfp8.safetensors",
@@ -196,7 +196,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
                 "combo_choice": "Qwen 3.5 9B",
             },
             "Qwen 3.5 4B": {
-                "file": "Qwen3.5-4B_int8_convrot.safetensors",
+                "file": "qwen35_4b_int8_convrot.safetensors",
                 "combo_index": 1,
                 "combo_choice": "Qwen 3.5 4B",
             },

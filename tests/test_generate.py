@@ -86,7 +86,7 @@ def test_build_workflow_defaults(wf):
     # model config injected
     nodes = resolve_workflow(built)
     assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "z_image_turbo_int8_convrot.safetensors"
-    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_4b_instruct_2507_mxfp8.safetensors"
+    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_4b_int8_convrot_fp16emixed.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "lumina2"
     assert nodes["Load VAE"]["inputs"]["vae_name"] == "Z-Image_half_natural_vae.safetensors"
     # resolution
@@ -261,7 +261,7 @@ def test_variability_build_defaults(vwf):
     nodes = resolve_variability_workflow(built)
     # zimage config
     assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "z_image_turbo_int8_convrot.safetensors"
-    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_4b_instruct_2507_mxfp8.safetensors"
+    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_4b_int8_convrot_fp16emixed.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "lumina2"
     assert nodes["Load VAE"]["inputs"]["vae_name"] == "Z-Image_half_natural_vae.safetensors"
     # resolution
@@ -291,7 +291,7 @@ def test_variability_build_krea2_defaults(vwf):
     assert meta["timestep_threshold"] == 0.112
     nodes = resolve_variability_workflow(built)
     assert nodes["Load Diffusion Model"]["inputs"]["unet_name"] == "krea2_turbo_mixed_nvfp4.safetensors"
-    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_4b_instruct_mxfp8.safetensors"
+    assert nodes["Load CLIP"]["inputs"]["clip_name"] == "qwen3_vl_4b_mxfp8.safetensors"
     assert nodes["Load CLIP"]["inputs"]["type"] == "krea2"
     assert nodes["Load VAE"]["inputs"]["vae_name"] == "qwen_image_vae.safetensors"
     assert nodes["Flux Resolution Calc"]["inputs"]["divisible_by"] == "16"
@@ -558,9 +558,9 @@ def test_variability_deep_copy_not_mutating_source(vwf):
 def test_variability_krea2_not_mutating_source(vwf):
     built, _ = build_variability_workflow(vwf, family="krea2", prompt="hi")
     assert vwf["90:93"]["inputs"]["value"] == 0.105
-    assert vwf["89"]["inputs"]["clip_name"] == "qwen3_4b_instruct_2507_mxfp8.safetensors"
+    assert vwf["89"]["inputs"]["clip_name"] == "qwen3_4b_int8_convrot_fp16emixed.safetensors"
     assert built["90:93"]["inputs"]["value"] == 0.112
-    assert built["89"]["inputs"]["clip_name"] == "qwen3_vl_4b_instruct_mxfp8.safetensors"
+    assert built["89"]["inputs"]["clip_name"] == "qwen3_vl_4b_mxfp8.safetensors"
 
 
 # --------------------------------------------------------------------------- #

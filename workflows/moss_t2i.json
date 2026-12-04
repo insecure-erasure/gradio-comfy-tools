@@ -276,7 +276,7 @@
   },
   "654:58": {
     "inputs": {
-      "clip_name": "Qwen3.5-4B_int8_convrot.safetensors",
+      "clip_name": "qwen35_4b_int8_convrot.safetensors",
       "type": "moss_image",
       "device": "default"
     },

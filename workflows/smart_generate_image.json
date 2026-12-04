@@ -65,7 +65,7 @@
   },
   "68": {
     "inputs": {
-      "clip_name": "qwen3_4b_instruct_2507_mxfp8.safetensors",
+      "clip_name": "qwen3_4b_int8_convrot_fp16emixed.safetensors",
       "type": "lumina2",
       "device": "default"
     },
