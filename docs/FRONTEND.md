@@ -250,7 +250,8 @@ switching to any other family.
 empty and the prompt fills it; see also deviation 14):
 - **📏 Dimensions** — shows the current **aspect ratio** (e.g. `2:3`). Its
   popover holds `↔️ W` readonly · `↕️ H` readonly · `📐 AR` dropdown
-  (`2:3` default, `1:1`, `3:2`, `3:4`, `4:3`, `9:16`, `16:9`) · `🔲 MP`
+  (`2:3` default, `3:4`, `4:5`, `5:7`, `9:16`, `1:1`, `3:2`, `4:3`, `5:4`,
+  `7:5`, `16:9`) · `🔲 MP`
   stepper (0.1–2.0, step 0.1, default 1.0).
 - **👣 Steps & seed** — shows `steps 🎲` while the seed is random; when
   the seed is **fixed**, the dice disappears (steps only) — that is the
