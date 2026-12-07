@@ -1,0 +1,1233 @@
+{
+  "6": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "1044",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "P1",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "7": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "1044",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Negative Prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "8": {
+    "inputs": {
+      "samples": [
+        "876",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "S1 / decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "39": {
+    "inputs": {
+      "vae_name": "wan_2.1_vae.safetensors"
+    },
+    "class_type": "VAELoader",
+    "_meta": {
+      "title": "Load VAE",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "54": {
+    "inputs": {
+      "shift": 3,
+      "model": [
+        "501",
+        0
+      ]
+    },
+    "class_type": "ModelSamplingSD3",
+    "_meta": {
+      "title": "ModelSamplingSD3",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "97": {
+    "inputs": {
+      "clip_name": "umt5-xxl-encoder-Q6_K.gguf",
+      "type": "wan"
+    },
+    "class_type": "CLIPLoaderGGUF",
+    "_meta": {
+      "title": "CLIPLoader (GGUF)",
+      "cnr_id": "ComfyUI-GGUF",
+      "ver": "6ea2651e7df66d7585f6ffee804b20e92fb38b8a"
+    }
+  },
+  "405": {
+    "inputs": {
+      "generation_width": 480,
+      "generation_height": 640,
+      "aspect_ratio_preservation": "keep_input",
+      "image": [
+        "2109",
+        0
+      ]
+    },
+    "class_type": "WanVideoImageResizeToClosest",
+    "_meta": {
+      "title": "WanVideo Image Resize To Closest",
+      "cnr_id": "ComfyUI-WanVideoWrapper",
+      "ver": "df8f3e49daaad117cf3090cc916c83f3d001494c"
+    }
+  },
+  "460": {
+    "inputs": {
+      "sage_attention": "disabled",
+      "allow_compile": false,
+      "model": [
+        "1044",
+        0
+      ]
+    },
+    "class_type": "PathchSageAttentionKJ",
+    "_meta": {
+      "title": "SageAttention",
+      "cnr_id": "comfyui-kjnodes",
+      "ver": "ff79c7332d7ea4aa85097a88fb09359f28cb487e"
+    }
+  },
+  "501": {
+    "inputs": {
+      "nag_scale": 11,
+      "nag_alpha": 0.25,
+      "nag_tau": 2.5,
+      "input_type": "default",
+      "inplace": false,
+      "model": [
+        "460",
+        0
+      ],
+      "conditioning": [
+        "1006",
+        0
+      ]
+    },
+    "class_type": "WanVideoNAG",
+    "_meta": {
+      "title": "NAG HIGH",
+      "cnr_id": "comfyui-kjnodes",
+      "ver": "ff79c7332d7ea4aa85097a88fb09359f28cb487e"
+    }
+  },
+  "822": {
+    "inputs": {
+      "unet_name": "Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors",
+      "weight_dtype": "default"
+    },
+    "class_type": "UNETLoader",
+    "_meta": {
+      "title": "Load Diffusion Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.17.2"
+    }
+  },
+  "876": {
+    "inputs": {
+      "add_noise": "enable",
+      "noise_seed": [
+        "1024",
+        0
+      ],
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "model": [
+        "54",
+        0
+      ],
+      "positive": [
+        "998",
+        0
+      ],
+      "negative": [
+        "998",
+        1
+      ],
+      "latent_image": [
+        "998",
+        2
+      ]
+    },
+    "class_type": "KSamplerAdvanced",
+    "_meta": {
+      "title": "S1 / sampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.17.2"
+    }
+  },
+  "993": {
+    "inputs": {
+      "crop": "none",
+      "clip_vision": [
+        "994",
+        0
+      ],
+      "image": [
+        "2109",
+        0
+      ]
+    },
+    "class_type": "CLIPVisionEncode",
+    "_meta": {
+      "title": "CLIP Vision Encode",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "994": {
+    "inputs": {
+      "clip_name": "clip_vision_h.safetensors"
+    },
+    "class_type": "CLIPVisionLoader",
+    "_meta": {
+      "title": "Load CLIP Vision",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "998": {
+    "inputs": {
+      "width": [
+        "405",
+        1
+      ],
+      "height": [
+        "405",
+        2
+      ],
+      "length": 81,
+      "batch_size": 1,
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ],
+      "clip_vision_output": [
+        "993",
+        0
+      ],
+      "start_image": [
+        "405",
+        0
+      ]
+    },
+    "class_type": "WanImageToVideo",
+    "_meta": {
+      "title": "S1 / I2V",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "1006": {
+    "inputs": {
+      "conditioning_to": [
+        "1007",
+        0
+      ],
+      "conditioning_from": [
+        "7",
+        0
+      ]
+    },
+    "class_type": "ConditioningConcat",
+    "_meta": {
+      "title": "Conditioning (Concat)",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "1007": {
+    "inputs": {
+      "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
+      "clip": [
+        "1044",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "Default Wan negative prompt",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "1013": {
+    "inputs": {
+      "frame_rate": 48,
+      "loop_count": 0,
+      "filename_prefix": "wan21_multi_BC",
+      "format": "video/h264-mp4",
+      "pix_fmt": "yuv420p",
+      "crf": 10,
+      "save_metadata": false,
+      "trim_to_audio": false,
+      "pingpong": false,
+      "save_output": true,
+      "images": [
+        "1052",
+        0
+      ]
+    },
+    "class_type": "VHS_VideoCombine",
+    "_meta": {
+      "title": "Output MP4",
+      "cnr_id": "comfyui-videohelpersuite",
+      "ver": "1.7.9"
+    }
+  },
+  "1024": {
+    "inputs": {
+      "seed": 0
+    },
+    "class_type": "easy seed",
+    "_meta": {
+      "title": "Seed",
+      "cnr_id": "comfyui-easy-use",
+      "ver": "1.3.6"
+    }
+  },
+  "1044": {
+    "inputs": {
+      "PowerLoraLoaderHeaderWidget": {
+        "type": "PowerLoraLoaderHeaderWidget"
+      },
+      "lora_1": {
+        "on": false,
+        "lora": "WAN2.1/Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-r64-lora.safetensors",
+        "strength": 1
+      },
+      "➕ Add Lora": "",
+      "model": [
+        "822",
+        0
+      ],
+      "clip": [
+        "97",
+        0
+      ]
+    },
+    "class_type": "Power Lora Loader (rgthree)",
+    "_meta": {
+      "title": "Power Lora Loader (rgthree)",
+      "cnr_id": "rgthree-comfy",
+      "ver": "1.0.2512112053"
+    }
+  },
+  "1051": {
+    "inputs": {
+      "resize_type": "scale by multiplier",
+      "resize_type.scale": 2,
+      "quality": "ULTRA",
+      "images": [
+        "2105",
+        0
+      ]
+    },
+    "class_type": "RTXVideoSuperResolution",
+    "_meta": {
+      "title": "RTX Video Super Resolution",
+      "cnr_id": "comfyui_nvidia_rtx_nodes",
+      "ver": "0.1.3"
+    }
+  },
+  "1052": {
+    "inputs": {
+      "multiplier": 3,
+      "interp_model": [
+        "1053",
+        0
+      ],
+      "images": [
+        "1051",
+        0
+      ]
+    },
+    "class_type": "FrameInterpolate",
+    "_meta": {
+      "title": "Run Frame Interpolation Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.20.1"
+    }
+  },
+  "1053": {
+    "inputs": {
+      "model_name": "rife_v4.26.safetensors"
+    },
+    "class_type": "FrameInterpolationModelLoader",
+    "_meta": {
+      "title": "Load Frame Interpolation Model",
+      "cnr_id": "comfy-core",
+      "ver": "0.20.1"
+    }
+  },
+  "2001": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "1044",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "P2",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "2002": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "1044",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "P3",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "2003": {
+    "inputs": {
+      "text": "",
+      "clip": [
+        "1044",
+        1
+      ]
+    },
+    "class_type": "CLIPTextEncode",
+    "_meta": {
+      "title": "P4",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "2004": {
+    "inputs": {
+      "width": [
+        "405",
+        1
+      ],
+      "height": [
+        "405",
+        2
+      ],
+      "batch_size": 6,
+      "color": 65793
+    },
+    "class_type": "EmptyImage",
+    "_meta": {
+      "title": "black pad",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2005": {
+    "inputs": {
+      "value": false
+    },
+    "class_type": "PrimitiveBoolean",
+    "_meta": {
+      "title": "seam mode (dip to black)",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2061": {
+    "inputs": {
+      "width": [
+        "405",
+        1
+      ],
+      "height": [
+        "405",
+        2
+      ],
+      "length": 81,
+      "batch_size": 1,
+      "positive": [
+        "2001",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ],
+      "clip_vision_output": [
+        "993",
+        0
+      ],
+      "start_image": [
+        "2065",
+        0
+      ]
+    },
+    "class_type": "WanImageToVideo",
+    "_meta": {
+      "title": "S2 / I2V",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2062": {
+    "inputs": {
+      "add_noise": "enable",
+      "noise_seed": [
+        "1024",
+        0
+      ],
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "model": [
+        "54",
+        0
+      ],
+      "positive": [
+        "2061",
+        0
+      ],
+      "negative": [
+        "2061",
+        1
+      ],
+      "latent_image": [
+        "2061",
+        2
+      ]
+    },
+    "class_type": "KSamplerAdvanced",
+    "_meta": {
+      "title": "S2 / sampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.17.2"
+    }
+  },
+  "2063": {
+    "inputs": {
+      "samples": [
+        "2062",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "S2 / decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "2065": {
+    "inputs": {
+      "batch_index": 80,
+      "length": 1,
+      "image": [
+        "8",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "S1 anchor for S2",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2066": {
+    "inputs": {
+      "batch_index": 0,
+      "length": 81,
+      "image": [
+        "2063",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "S2 tail",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2067": {
+    "inputs": {
+      "interpolation": "ease_in_out",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0,
+      "end_level": 1,
+      "images_1": [
+        "8",
+        0
+      ],
+      "images_2": [
+        "2066",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S2 dissolve",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2068": {
+    "inputs": {
+      "interpolation": "linear",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0,
+      "end_level": 0.75,
+      "images_1": [
+        "8",
+        0
+      ],
+      "images_2": [
+        "2004",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S2 to black",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2069": {
+    "inputs": {
+      "interpolation": "linear",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0.25,
+      "end_level": 1,
+      "images_1": [
+        "2004",
+        0
+      ],
+      "images_2": [
+        "2066",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S2 from black",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2070": {
+    "inputs": {
+      "image1": [
+        "2068",
+        0
+      ],
+      "image2": [
+        "2069",
+        0
+      ]
+    },
+    "class_type": "ImageBatch",
+    "_meta": {
+      "title": "S2 join",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2071": {
+    "inputs": {
+      "boolean": [
+        "2005",
+        0
+      ],
+      "on_true": [
+        "2070",
+        0
+      ],
+      "on_false": [
+        "2067",
+        0
+      ]
+    },
+    "class_type": "Switch any [Crystools]",
+    "_meta": {
+      "title": "S2 router",
+      "cnr_id": "ComfyUI-Crystools"
+    }
+  },
+  "2072": {
+    "inputs": {
+      "width": [
+        "405",
+        1
+      ],
+      "height": [
+        "405",
+        2
+      ],
+      "length": 81,
+      "batch_size": 1,
+      "positive": [
+        "2002",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ],
+      "clip_vision_output": [
+        "993",
+        0
+      ],
+      "start_image": [
+        "2076",
+        0
+      ]
+    },
+    "class_type": "WanImageToVideo",
+    "_meta": {
+      "title": "S3 / I2V",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2073": {
+    "inputs": {
+      "add_noise": "enable",
+      "noise_seed": [
+        "1024",
+        0
+      ],
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "model": [
+        "54",
+        0
+      ],
+      "positive": [
+        "2072",
+        0
+      ],
+      "negative": [
+        "2072",
+        1
+      ],
+      "latent_image": [
+        "2072",
+        2
+      ]
+    },
+    "class_type": "KSamplerAdvanced",
+    "_meta": {
+      "title": "S3 / sampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.17.2"
+    }
+  },
+  "2074": {
+    "inputs": {
+      "samples": [
+        "2073",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "S3 / decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "2076": {
+    "inputs": {
+      "batch_index": 80,
+      "length": 1,
+      "image": [
+        "2063",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "S2 anchor for S3",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2077": {
+    "inputs": {
+      "batch_index": 0,
+      "length": 81,
+      "image": [
+        "2074",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "S3 tail",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2078": {
+    "inputs": {
+      "interpolation": "ease_in_out",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0,
+      "end_level": 1,
+      "images_1": [
+        "2071",
+        0
+      ],
+      "images_2": [
+        "2077",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S3 dissolve",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2079": {
+    "inputs": {
+      "interpolation": "linear",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0,
+      "end_level": 0.75,
+      "images_1": [
+        "2071",
+        0
+      ],
+      "images_2": [
+        "2004",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S3 to black",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2080": {
+    "inputs": {
+      "interpolation": "linear",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0.25,
+      "end_level": 1,
+      "images_1": [
+        "2004",
+        0
+      ],
+      "images_2": [
+        "2077",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S3 from black",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2081": {
+    "inputs": {
+      "image1": [
+        "2079",
+        0
+      ],
+      "image2": [
+        "2080",
+        0
+      ]
+    },
+    "class_type": "ImageBatch",
+    "_meta": {
+      "title": "S3 join",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2082": {
+    "inputs": {
+      "boolean": [
+        "2005",
+        0
+      ],
+      "on_true": [
+        "2081",
+        0
+      ],
+      "on_false": [
+        "2078",
+        0
+      ]
+    },
+    "class_type": "Switch any [Crystools]",
+    "_meta": {
+      "title": "S3 router",
+      "cnr_id": "ComfyUI-Crystools"
+    }
+  },
+  "2083": {
+    "inputs": {
+      "width": [
+        "405",
+        1
+      ],
+      "height": [
+        "405",
+        2
+      ],
+      "length": 81,
+      "batch_size": 1,
+      "positive": [
+        "2003",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ],
+      "clip_vision_output": [
+        "993",
+        0
+      ],
+      "start_image": [
+        "2087",
+        0
+      ]
+    },
+    "class_type": "WanImageToVideo",
+    "_meta": {
+      "title": "S4 / I2V",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2084": {
+    "inputs": {
+      "add_noise": "enable",
+      "noise_seed": [
+        "1024",
+        0
+      ],
+      "steps": 4,
+      "cfg": 1,
+      "sampler_name": "euler",
+      "scheduler": "simple",
+      "start_at_step": 0,
+      "end_at_step": 10000,
+      "return_with_leftover_noise": "disable",
+      "model": [
+        "54",
+        0
+      ],
+      "positive": [
+        "2083",
+        0
+      ],
+      "negative": [
+        "2083",
+        1
+      ],
+      "latent_image": [
+        "2083",
+        2
+      ]
+    },
+    "class_type": "KSamplerAdvanced",
+    "_meta": {
+      "title": "S4 / sampler",
+      "cnr_id": "comfy-core",
+      "ver": "0.17.2"
+    }
+  },
+  "2085": {
+    "inputs": {
+      "samples": [
+        "2084",
+        0
+      ],
+      "vae": [
+        "39",
+        0
+      ]
+    },
+    "class_type": "VAEDecode",
+    "_meta": {
+      "title": "S4 / decode",
+      "cnr_id": "comfy-core",
+      "ver": "0.16.3"
+    }
+  },
+  "2087": {
+    "inputs": {
+      "batch_index": 80,
+      "length": 1,
+      "image": [
+        "2074",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "S3 anchor for S4",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2088": {
+    "inputs": {
+      "batch_index": 0,
+      "length": 81,
+      "image": [
+        "2085",
+        0
+      ]
+    },
+    "class_type": "ImageFromBatch",
+    "_meta": {
+      "title": "S4 tail",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2089": {
+    "inputs": {
+      "interpolation": "ease_in_out",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0,
+      "end_level": 1,
+      "images_1": [
+        "2082",
+        0
+      ],
+      "images_2": [
+        "2088",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S4 dissolve",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2090": {
+    "inputs": {
+      "interpolation": "linear",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0,
+      "end_level": 0.75,
+      "images_1": [
+        "2082",
+        0
+      ],
+      "images_2": [
+        "2004",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S4 to black",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2091": {
+    "inputs": {
+      "interpolation": "linear",
+      "transition_start_index": -6,
+      "transitioning_frames": 6,
+      "start_level": 0.25,
+      "end_level": 1,
+      "images_1": [
+        "2004",
+        0
+      ],
+      "images_2": [
+        "2088",
+        0
+      ]
+    },
+    "class_type": "CrossFadeImages",
+    "_meta": {
+      "title": "S4 from black",
+      "cnr_id": "comfyui-kjnodes"
+    }
+  },
+  "2092": {
+    "inputs": {
+      "image1": [
+        "2090",
+        0
+      ],
+      "image2": [
+        "2091",
+        0
+      ]
+    },
+    "class_type": "ImageBatch",
+    "_meta": {
+      "title": "S4 join",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "2093": {
+    "inputs": {
+      "boolean": [
+        "2005",
+        0
+      ],
+      "on_true": [
+        "2092",
+        0
+      ],
+      "on_false": [
+        "2089",
+        0
+      ]
+    },
+    "class_type": "Switch any [Crystools]",
+    "_meta": {
+      "title": "S4 router",
+      "cnr_id": "ComfyUI-Crystools"
+    }
+  },
+  "2105": {
+    "inputs": {
+      "index": [
+        "3000",
+        0
+      ],
+      "value0": [
+        "8",
+        0
+      ],
+      "value1": [
+        "2071",
+        0
+      ],
+      "value2": [
+        "2082",
+        0
+      ],
+      "value3": [
+        "2093",
+        0
+      ]
+    },
+    "class_type": "easy anythingIndexSwitch",
+    "_meta": {
+      "title": "duration output (0=5s 1=10s 2=15s 3=20s)",
+      "cnr_id": "comfyui-easy-use",
+      "ver": "1.3.6"
+    }
+  },
+  "2109": {
+    "inputs": {
+      "source": "url",
+      "url": ""
+    },
+    "class_type": "LoadImageByUrlOrPath",
+    "_meta": {
+      "title": "Load Image (URL/Path)",
+      "ver": "b7150e01ea0a5f55d9c021fa2c42d911273590b8"
+    }
+  },
+  "3000": {
+    "inputs": {
+      "value": 0
+    },
+    "class_type": "PrimitiveInt",
+    "_meta": {
+      "title": "duration index (0=5s 1=10s 2=15s 3=20s)",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  }
+}
