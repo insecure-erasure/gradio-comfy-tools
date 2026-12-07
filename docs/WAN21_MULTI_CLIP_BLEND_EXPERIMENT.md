@@ -216,6 +216,11 @@ The server's `WanVideoModelLoader` list contains only the nvfp4 Wan 2.1
 checkpoint, with no fp8/bf16 variant. The embedding-blend pipeline is therefore
 blocked on model-format compatibility, not on graph wiring.
 
+Upstream tracking: `ComfyUI-WanVideoWrapper` issue #1966 ("NVFP4 and MXFP8
+support") and PR #2029 ("Add support for NVFP4/FP8 mixed quantized checkpoints
+in ComfyUI"). At the time of writing the PR is open, not merged. A wrapper
+build containing that change (or applying the PR) is the code-side fix.
+
 Options, in order of cleanliness:
 
 1. Add a Wan 2.1 fp8/bf16 checkpoint that the wrapper supports and use it for
