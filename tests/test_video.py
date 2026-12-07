@@ -259,8 +259,14 @@ def test_deep_copy_not_mutating_source(wf21):
     built, _ = build_workflow(
         wf21, "wan21", image="a.png", prompts=["p1"], duration=5, frames=100, steps=6
     )
-    assert wf21["998"]["inputs"]["length"] == 81
+    # The source workflow keeps its parameterised links...
+    assert wf21["998"]["inputs"]["length"] == ["4000", 0]
+    assert wf21["2065"]["inputs"]["batch_index"] == ["4001", 0]
+    assert wf21["2066"]["inputs"]["length"] == ["4000", 0]
+    # ...while the built copy receives literal values from the backend.
     assert built["998"]["inputs"]["length"] == 101
+    assert built["2065"]["inputs"]["batch_index"] == 100
+    assert built["2066"]["inputs"]["length"] == 101
 
 
 # ── Wan 2.2 (dual high/low) ────────────────────────────────────────────────
