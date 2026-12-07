@@ -29,10 +29,14 @@ VIDEO_MODEL_CONFIGS: dict[str, dict[str, Any]] = {
         "mode": "multi",
         "diffusion_model": "Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors",
         "sampler": "euler",
-        "scheduler": "simple",
+        "scheduler": "euler",
         "steps": 4,
         "cfg": 1.0,
         "model_sampling_shift": 3,
+        "base_precision": "bf16",
+        "quantization": "disabled",
+        "load_device": "offload_device",
+        "attention_mode": "sdpa",
         "nag_scale": 11,
         "nag_alpha": 0.25,
         "nag_tau": 2.5,
@@ -154,10 +158,7 @@ MULTI_COMMON_TITLES = {
     "vae": "Load VAE",
     "clip": "CLIPLoader (GGUF)",
     "unet": "Load Diffusion Model",
-    "lora": "Power Lora Loader (rgthree)",
-    "nag": "NAG HIGH",
-    "msampling": "ModelSamplingSD3",
-    "sage": "SageAttention",
+    "lora": "LoRA Select",
     "seed": "Seed",
     "duration_index": "duration index (0=5s 1=10s 2=15s 3=20s)",
     "seam": "seam mode (dip to black)",
@@ -174,6 +175,7 @@ def resolve_multi_workflow(workflow: dict[str, dict]) -> dict[str, Any]:
     }
     nodes["i2v"] = [_common.resolve_node(workflow, f"S{i} / I2V")[1] for i in range(1, 5)]
     nodes["samplers"] = [_common.resolve_node(workflow, f"S{i} / sampler")[1] for i in range(1, 5)]
+    nodes["nag"] = [_common.resolve_node(workflow, f"S{i} / NAG")[1] for i in range(1, 5)]
     nodes["anchors"] = [
         _common.resolve_node(workflow, "S1 anchor for S2")[1],
         _common.resolve_node(workflow, "S2 anchor for S3")[1],
@@ -240,6 +242,22 @@ def _filter_loras_for_path(parsed_loras: list[Any], path: str) -> list[dict]:
             if item_path is None or item_path == path:
                 out.append({"model": name, "strength": strength, "paths": item_path})
     return out
+
+
+def _apply_wanvideo_loras(loader_inputs: dict[str, Any], loras: list[Any]) -> None:
+    """Fill a WanVideoLoraSelectMulti node (five slots, 'none' for unused)."""
+    if len(loras) > 5:
+        raise VideoError(f"wan21 supports at most 5 LoRAs, got {len(loras)}")
+    for i in range(5):
+        loader_inputs[f"lora_{i}"] = "none"
+        loader_inputs[f"strength_{i}"] = 1.0
+    for i, item in enumerate(loras):
+        if isinstance(item, dict):
+            loader_inputs[f"lora_{i}"] = item.get("model", item.get("name", ""))
+            loader_inputs[f"strength_{i}"] = float(item.get("strength", 1.0))
+        else:
+            loader_inputs[f"lora_{i}"] = str(item)
+            loader_inputs[f"strength_{i}"] = 1.0
 
 
 # --------------------------------------------------------------------------- #
@@ -348,7 +366,7 @@ def _build_multi_workflow(
     _common.configure_image_node(nodes["image"]["inputs"], image)
 
     # VAE / CLIP (workflow values are explicit in the config).
-    nodes["vae"]["inputs"]["vae_name"] = cfg["vae_name"]
+    nodes["vae"]["inputs"]["model_name"] = cfg["vae_name"]
     nodes["clip"]["inputs"]["clip_name"] = cfg["clip_name"]
     nodes["clip"]["inputs"]["type"] = cfg["clip_type"]
 
@@ -360,11 +378,11 @@ def _build_multi_workflow(
 
     # Frames and steps are applied to every segment.
     for i2v in nodes["i2v"]:
-        i2v["inputs"]["length"] = resolved_frames
+        i2v["inputs"]["num_frames"] = resolved_frames
     for sampler in nodes["samplers"]:
         sampler["inputs"]["steps"] = resolved_steps
-        sampler["inputs"]["sampler_name"] = cfg["sampler"]
         sampler["inputs"]["scheduler"] = cfg["scheduler"]
+        sampler["inputs"]["shift"] = cfg["model_sampling_shift"]
         sampler["inputs"]["cfg"] = cfg["cfg"]
 
     # Anchor = last frame; tail = whole segment. The crossfade overlaps the
@@ -389,12 +407,16 @@ def _build_multi_workflow(
     unet_name = cfg["diffusion_model"]
     if "main" in diffusion_override:
         unet_name = diffusion_override["main"]
-    nodes["unet"]["inputs"]["unet_name"] = unet_name
-    _common.apply_loras(nodes["lora"]["inputs"], _filter_loras_for_path(loras, "main"))
-    nodes["msampling"]["inputs"]["shift"] = cfg["model_sampling_shift"]
-    nodes["nag"]["inputs"]["nag_scale"] = cfg["nag_scale"]
-    nodes["nag"]["inputs"]["nag_alpha"] = cfg["nag_alpha"]
-    nodes["nag"]["inputs"]["nag_tau"] = cfg["nag_tau"]
+    nodes["unet"]["inputs"]["model"] = unet_name
+    nodes["unet"]["inputs"]["base_precision"] = cfg.get("base_precision", "bf16")
+    nodes["unet"]["inputs"]["quantization"] = cfg.get("quantization", "disabled")
+    nodes["unet"]["inputs"]["load_device"] = cfg.get("load_device", "offload_device")
+    nodes["unet"]["inputs"]["attention_mode"] = cfg.get("attention_mode", "sdpa")
+    _apply_wanvideo_loras(nodes["lora"]["inputs"], _filter_loras_for_path(loras, "main"))
+    for nag in nodes["nag"]:
+        nag["inputs"]["nag_scale"] = cfg["nag_scale"]
+        nag["inputs"]["nag_alpha"] = cfg["nag_alpha"]
+        nag["inputs"]["nag_tau"] = cfg["nag_tau"]
 
     meta = {
         "model_version": "wan21",

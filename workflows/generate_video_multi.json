@@ -3,8 +3,8 @@
     "inputs": {
       "text": "",
       "clip": [
-        "1044",
-        1
+        "97",
+        0
       ]
     },
     "class_type": "CLIPTextEncode",
@@ -18,8 +18,8 @@
     "inputs": {
       "text": "",
       "clip": [
-        "1044",
-        1
+        "97",
+        0
       ]
     },
     "class_type": "CLIPTextEncode",
@@ -31,46 +31,38 @@
   },
   "8": {
     "inputs": {
+      "vae": [
+        "39",
+        0
+      ],
       "samples": [
         "876",
         0
       ],
-      "vae": [
-        "39",
-        0
-      ]
+      "enable_vae_tiling": false,
+      "tile_x": 272,
+      "tile_y": 272,
+      "tile_stride_x": 144,
+      "tile_stride_y": 128,
+      "normalization": "default"
     },
-    "class_type": "VAEDecode",
+    "class_type": "WanVideoDecode",
     "_meta": {
       "title": "S1 / decode",
-      "cnr_id": "comfy-core",
-      "ver": "0.16.3"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "39": {
     "inputs": {
-      "vae_name": "wan_2.1_vae.safetensors"
+      "model_name": "wan_2.1_vae.safetensors",
+      "precision": "bf16",
+      "use_cpu_cache": false,
+      "verbose": false
     },
-    "class_type": "VAELoader",
+    "class_type": "WanVideoVAELoader",
     "_meta": {
       "title": "Load VAE",
-      "cnr_id": "comfy-core",
-      "ver": "0.16.3"
-    }
-  },
-  "54": {
-    "inputs": {
-      "shift": 3,
-      "model": [
-        "501",
-        0
-      ]
-    },
-    "class_type": "ModelSamplingSD3",
-    "_meta": {
-      "title": "ModelSamplingSD3",
-      "cnr_id": "comfy-core",
-      "ver": "0.16.3"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "97": {
@@ -102,112 +94,54 @@
       "ver": "df8f3e49daaad117cf3090cc916c83f3d001494c"
     }
   },
-  "460": {
+  "822": {
     "inputs": {
-      "sage_attention": "disabled",
-      "allow_compile": false,
-      "model": [
+      "model": "Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors",
+      "base_precision": "bf16",
+      "quantization": "disabled",
+      "load_device": "offload_device",
+      "attention_mode": "sdpa",
+      "lora": [
         "1044",
         0
       ]
     },
-    "class_type": "PathchSageAttentionKJ",
-    "_meta": {
-      "title": "SageAttention",
-      "cnr_id": "comfyui-kjnodes",
-      "ver": "ff79c7332d7ea4aa85097a88fb09359f28cb487e"
-    }
-  },
-  "501": {
-    "inputs": {
-      "nag_scale": 11,
-      "nag_alpha": 0.25,
-      "nag_tau": 2.5,
-      "input_type": "default",
-      "inplace": false,
-      "model": [
-        "460",
-        0
-      ],
-      "conditioning": [
-        "1006",
-        0
-      ]
-    },
-    "class_type": "WanVideoNAG",
-    "_meta": {
-      "title": "NAG HIGH",
-      "cnr_id": "comfyui-kjnodes",
-      "ver": "ff79c7332d7ea4aa85097a88fb09359f28cb487e"
-    }
-  },
-  "822": {
-    "inputs": {
-      "unet_name": "Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors",
-      "weight_dtype": "default"
-    },
-    "class_type": "UNETLoader",
+    "class_type": "WanVideoModelLoader",
     "_meta": {
       "title": "Load Diffusion Model",
-      "cnr_id": "comfy-core",
-      "ver": "0.17.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "876": {
     "inputs": {
-      "add_noise": "enable",
-      "noise_seed": [
-        "1024",
+      "model": [
+        "822",
+        0
+      ],
+      "image_embeds": [
+        "998",
+        0
+      ],
+      "text_embeds": [
+        "4015",
         0
       ],
       "steps": 4,
-      "cfg": 1,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "start_at_step": 0,
-      "end_at_step": 10000,
-      "return_with_leftover_noise": "disable",
-      "model": [
-        "54",
+      "cfg": 1.0,
+      "shift": 3.0,
+      "seed": [
+        "1024",
         0
       ],
-      "positive": [
-        "998",
-        0
-      ],
-      "negative": [
-        "998",
-        1
-      ],
-      "latent_image": [
-        "998",
-        2
-      ]
+      "force_offload": true,
+      "scheduler": "euler",
+      "riflex_freq_index": 0,
+      "denoise_strength": 1.0
     },
-    "class_type": "KSamplerAdvanced",
+    "class_type": "WanVideoSampler",
     "_meta": {
       "title": "S1 / sampler",
-      "cnr_id": "comfy-core",
-      "ver": "0.17.2"
-    }
-  },
-  "993": {
-    "inputs": {
-      "crop": "none",
-      "clip_vision": [
-        "994",
-        0
-      ],
-      "image": [
-        "2109",
-        0
-      ]
-    },
-    "class_type": "CLIPVisionEncode",
-    "_meta": {
-      "title": "CLIP Vision Encode",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "994": {
@@ -231,37 +165,33 @@
         "405",
         2
       ],
-      "length": [
+      "num_frames": [
         "4000",
         0
       ],
-      "batch_size": 1,
-      "positive": [
-        "6",
-        0
-      ],
-      "negative": [
-        "1006",
-        0
-      ],
+      "noise_aug_strength": 0.0,
+      "start_latent_strength": 1.0,
+      "end_latent_strength": 1.0,
+      "force_offload": true,
       "vae": [
         "39",
         0
       ],
-      "clip_vision_output": [
-        "993",
+      "clip_embeds": [
+        "4004",
         0
       ],
       "start_image": [
         "405",
         0
-      ]
+      ],
+      "fun_or_fl2v_model": false,
+      "tiled_vae": false
     },
-    "class_type": "WanImageToVideo",
+    "class_type": "WanVideoImageToVideoEncode",
     "_meta": {
       "title": "S1 / I2V",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "1006": {
@@ -286,8 +216,8 @@
     "inputs": {
       "text": "色调艳丽，过曝，静态，细节模糊不清，字幕，风格，作品，画作，画面，静止，整体发灰，最差质量，低质量，JPEG压缩残留，丑陋的，残缺的，多余的手指，画得不好的手部，画得不好的脸部，畸形的，毁容的，形态畸形的肢体，手指融合，静止不动的画面，杂乱的背景，三条腿，背景人很多，倒着走",
       "clip": [
-        "1044",
-        1
+        "97",
+        0
       ]
     },
     "class_type": "CLIPTextEncode",
@@ -334,29 +264,23 @@
   },
   "1044": {
     "inputs": {
-      "PowerLoraLoaderHeaderWidget": {
-        "type": "PowerLoraLoaderHeaderWidget"
-      },
-      "lora_1": {
-        "on": false,
-        "lora": "WAN2.1/Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-r64-lora.safetensors",
-        "strength": 1
-      },
-      "➕ Add Lora": "",
-      "model": [
-        "822",
-        0
-      ],
-      "clip": [
-        "97",
-        0
-      ]
+      "lora_0": "none",
+      "strength_0": 1.0,
+      "lora_1": "none",
+      "strength_1": 1.0,
+      "lora_2": "none",
+      "strength_2": 1.0,
+      "lora_3": "none",
+      "strength_3": 1.0,
+      "lora_4": "none",
+      "strength_4": 1.0,
+      "merge_loras": true,
+      "low_mem_load": false
     },
-    "class_type": "Power Lora Loader (rgthree)",
+    "class_type": "WanVideoLoraSelectMulti",
     "_meta": {
-      "title": "Power Lora Loader (rgthree)",
-      "cnr_id": "rgthree-comfy",
-      "ver": "1.0.2512112053"
+      "title": "LoRA Select",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "1051": {
@@ -410,8 +334,8 @@
     "inputs": {
       "text": "",
       "clip": [
-        "1044",
-        1
+        "97",
+        0
       ]
     },
     "class_type": "CLIPTextEncode",
@@ -425,8 +349,8 @@
     "inputs": {
       "text": "",
       "clip": [
-        "1044",
-        1
+        "97",
+        0
       ]
     },
     "class_type": "CLIPTextEncode",
@@ -440,8 +364,8 @@
     "inputs": {
       "text": "",
       "clip": [
-        "1044",
-        1
+        "97",
+        0
       ]
     },
     "class_type": "CLIPTextEncode",
@@ -492,93 +416,88 @@
         "405",
         2
       ],
-      "length": [
+      "num_frames": [
         "4000",
         0
       ],
-      "batch_size": 1,
-      "positive": [
-        "2001",
-        0
-      ],
-      "negative": [
-        "1006",
-        0
-      ],
+      "noise_aug_strength": 0.0,
+      "start_latent_strength": 1.0,
+      "end_latent_strength": 1.0,
+      "force_offload": true,
       "vae": [
         "39",
         0
       ],
-      "clip_vision_output": [
-        "4006",
+      "clip_embeds": [
+        "4005",
         0
       ],
       "start_image": [
         "2065",
         0
-      ]
+      ],
+      "fun_or_fl2v_model": false,
+      "tiled_vae": false
     },
-    "class_type": "WanImageToVideo",
+    "class_type": "WanVideoImageToVideoEncode",
     "_meta": {
       "title": "S2 / I2V",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2062": {
     "inputs": {
-      "add_noise": "enable",
-      "noise_seed": [
-        "1024",
+      "model": [
+        "822",
+        0
+      ],
+      "image_embeds": [
+        "2061",
+        0
+      ],
+      "text_embeds": [
+        "4016",
         0
       ],
       "steps": 4,
-      "cfg": 1,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "start_at_step": 0,
-      "end_at_step": 10000,
-      "return_with_leftover_noise": "disable",
-      "model": [
-        "54",
+      "cfg": 1.0,
+      "shift": 3.0,
+      "seed": [
+        "1024",
         0
       ],
-      "positive": [
-        "2061",
-        0
-      ],
-      "negative": [
-        "2061",
-        1
-      ],
-      "latent_image": [
-        "2061",
-        2
-      ]
+      "force_offload": true,
+      "scheduler": "euler",
+      "riflex_freq_index": 0,
+      "denoise_strength": 1.0
     },
-    "class_type": "KSamplerAdvanced",
+    "class_type": "WanVideoSampler",
     "_meta": {
       "title": "S2 / sampler",
-      "cnr_id": "comfy-core",
-      "ver": "0.17.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2063": {
     "inputs": {
+      "vae": [
+        "39",
+        0
+      ],
       "samples": [
         "2062",
         0
       ],
-      "vae": [
-        "39",
-        0
-      ]
+      "enable_vae_tiling": false,
+      "tile_x": 272,
+      "tile_y": 272,
+      "tile_stride_x": 144,
+      "tile_stride_y": 128,
+      "normalization": "default"
     },
-    "class_type": "VAEDecode",
+    "class_type": "WanVideoDecode",
     "_meta": {
       "title": "S2 / decode",
-      "cnr_id": "comfy-core",
-      "ver": "0.16.3"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2065": {
@@ -734,93 +653,88 @@
         "405",
         2
       ],
-      "length": [
+      "num_frames": [
         "4000",
         0
       ],
-      "batch_size": 1,
-      "positive": [
-        "2002",
-        0
-      ],
-      "negative": [
-        "1006",
-        0
-      ],
+      "noise_aug_strength": 0.0,
+      "start_latent_strength": 1.0,
+      "end_latent_strength": 1.0,
+      "force_offload": true,
       "vae": [
         "39",
         0
       ],
-      "clip_vision_output": [
-        "4007",
+      "clip_embeds": [
+        "4006",
         0
       ],
       "start_image": [
         "2076",
         0
-      ]
+      ],
+      "fun_or_fl2v_model": false,
+      "tiled_vae": false
     },
-    "class_type": "WanImageToVideo",
+    "class_type": "WanVideoImageToVideoEncode",
     "_meta": {
       "title": "S3 / I2V",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2073": {
     "inputs": {
-      "add_noise": "enable",
-      "noise_seed": [
-        "1024",
+      "model": [
+        "822",
+        0
+      ],
+      "image_embeds": [
+        "2072",
+        0
+      ],
+      "text_embeds": [
+        "4017",
         0
       ],
       "steps": 4,
-      "cfg": 1,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "start_at_step": 0,
-      "end_at_step": 10000,
-      "return_with_leftover_noise": "disable",
-      "model": [
-        "54",
+      "cfg": 1.0,
+      "shift": 3.0,
+      "seed": [
+        "1024",
         0
       ],
-      "positive": [
-        "2072",
-        0
-      ],
-      "negative": [
-        "2072",
-        1
-      ],
-      "latent_image": [
-        "2072",
-        2
-      ]
+      "force_offload": true,
+      "scheduler": "euler",
+      "riflex_freq_index": 0,
+      "denoise_strength": 1.0
     },
-    "class_type": "KSamplerAdvanced",
+    "class_type": "WanVideoSampler",
     "_meta": {
       "title": "S3 / sampler",
-      "cnr_id": "comfy-core",
-      "ver": "0.17.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2074": {
     "inputs": {
+      "vae": [
+        "39",
+        0
+      ],
       "samples": [
         "2073",
         0
       ],
-      "vae": [
-        "39",
-        0
-      ]
+      "enable_vae_tiling": false,
+      "tile_x": 272,
+      "tile_y": 272,
+      "tile_stride_x": 144,
+      "tile_stride_y": 128,
+      "normalization": "default"
     },
-    "class_type": "VAEDecode",
+    "class_type": "WanVideoDecode",
     "_meta": {
       "title": "S3 / decode",
-      "cnr_id": "comfy-core",
-      "ver": "0.16.3"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2076": {
@@ -976,93 +890,88 @@
         "405",
         2
       ],
-      "length": [
+      "num_frames": [
         "4000",
         0
       ],
-      "batch_size": 1,
-      "positive": [
-        "2003",
-        0
-      ],
-      "negative": [
-        "1006",
-        0
-      ],
+      "noise_aug_strength": 0.0,
+      "start_latent_strength": 1.0,
+      "end_latent_strength": 1.0,
+      "force_offload": true,
       "vae": [
         "39",
         0
       ],
-      "clip_vision_output": [
-        "4008",
+      "clip_embeds": [
+        "4007",
         0
       ],
       "start_image": [
         "2087",
         0
-      ]
+      ],
+      "fun_or_fl2v_model": false,
+      "tiled_vae": false
     },
-    "class_type": "WanImageToVideo",
+    "class_type": "WanVideoImageToVideoEncode",
     "_meta": {
       "title": "S4 / I2V",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2084": {
     "inputs": {
-      "add_noise": "enable",
-      "noise_seed": [
-        "1024",
+      "model": [
+        "822",
+        0
+      ],
+      "image_embeds": [
+        "2083",
+        0
+      ],
+      "text_embeds": [
+        "4018",
         0
       ],
       "steps": 4,
-      "cfg": 1,
-      "sampler_name": "euler",
-      "scheduler": "simple",
-      "start_at_step": 0,
-      "end_at_step": 10000,
-      "return_with_leftover_noise": "disable",
-      "model": [
-        "54",
+      "cfg": 1.0,
+      "shift": 3.0,
+      "seed": [
+        "1024",
         0
       ],
-      "positive": [
-        "2083",
-        0
-      ],
-      "negative": [
-        "2083",
-        1
-      ],
-      "latent_image": [
-        "2083",
-        2
-      ]
+      "force_offload": true,
+      "scheduler": "euler",
+      "riflex_freq_index": 0,
+      "denoise_strength": 1.0
     },
-    "class_type": "KSamplerAdvanced",
+    "class_type": "WanVideoSampler",
     "_meta": {
       "title": "S4 / sampler",
-      "cnr_id": "comfy-core",
-      "ver": "0.17.2"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2085": {
     "inputs": {
+      "vae": [
+        "39",
+        0
+      ],
       "samples": [
         "2084",
         0
       ],
-      "vae": [
-        "39",
-        0
-      ]
+      "enable_vae_tiling": false,
+      "tile_x": 272,
+      "tile_y": 272,
+      "tile_stride_x": 144,
+      "tile_stride_y": 128,
+      "normalization": "default"
     },
-    "class_type": "VAEDecode",
+    "class_type": "WanVideoDecode",
     "_meta": {
       "title": "S4 / decode",
-      "cnr_id": "comfy-core",
-      "ver": "0.16.3"
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "2087": {
@@ -1289,34 +1198,22 @@
   },
   "4002": {
     "inputs": {
-      "value": 0.3
+      "value": 0.7
     },
     "class_type": "PrimitiveFloat",
     "_meta": {
-      "title": "identity blend (original weight)",
+      "title": "anchor clip strength",
       "cnr_id": "comfy-core",
       "ver": "0.18.2"
     }
   },
   "4003": {
     "inputs": {
-      "image1": [
-        "2065",
-        0
-      ],
-      "image2": [
-        "405",
-        0
-      ],
-      "blend_factor": [
-        "4002",
-        0
-      ],
-      "blend_mode": "normal"
+      "value": 0.3
     },
-    "class_type": "ImageBlend",
+    "class_type": "PrimitiveFloat",
     "_meta": {
-      "title": "S2 identity blend",
+      "title": "original clip strength",
       "cnr_id": "comfy-core",
       "ver": "0.18.2"
     }
@@ -1327,40 +1224,52 @@
         "994",
         0
       ],
-      "image": [
+      "image_1": [
+        "2076",
+        0
+      ],
+      "image_2": [
+        "405",
+        0
+      ],
+      "strength_1": [
+        "4002",
+        0
+      ],
+      "strength_2": [
         "4003",
         0
       ],
-      "crop": "none"
+      "crop": "disabled",
+      "combine_embeds": "sum",
+      "force_offload": true
     },
-    "class_type": "CLIPVisionEncode",
+    "class_type": "WanVideoClipVisionEncode",
     "_meta": {
-      "title": "S2 clip vision (blend)",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "title": "S3 clip vision",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "4004": {
     "inputs": {
-      "image1": [
-        "2076",
+      "clip_vision": [
+        "994",
         0
       ],
-      "image2": [
+      "image_1": [
         "405",
         0
       ],
-      "blend_factor": [
-        "4002",
-        0
-      ],
-      "blend_mode": "normal"
+      "strength_1": 1.0,
+      "strength_2": 1.0,
+      "crop": "disabled",
+      "combine_embeds": "average",
+      "force_offload": true
     },
-    "class_type": "ImageBlend",
+    "class_type": "WanVideoClipVisionEncode",
     "_meta": {
-      "title": "S3 identity blend",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "title": "S1 clip vision",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
   "4007": {
@@ -1369,59 +1278,227 @@
         "994",
         0
       ],
-      "image": [
-        "4004",
-        0
-      ],
-      "crop": "none"
-    },
-    "class_type": "CLIPVisionEncode",
-    "_meta": {
-      "title": "S3 clip vision (blend)",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
-    }
-  },
-  "4005": {
-    "inputs": {
-      "image1": [
+      "image_1": [
         "2087",
         0
       ],
-      "image2": [
+      "image_2": [
         "405",
         0
       ],
-      "blend_factor": [
+      "strength_1": [
         "4002",
         0
       ],
-      "blend_mode": "normal"
+      "strength_2": [
+        "4003",
+        0
+      ],
+      "crop": "disabled",
+      "combine_embeds": "sum",
+      "force_offload": true
     },
-    "class_type": "ImageBlend",
+    "class_type": "WanVideoClipVisionEncode",
     "_meta": {
-      "title": "S4 identity blend",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "title": "S4 clip vision",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   },
-  "4008": {
+  "4005": {
     "inputs": {
       "clip_vision": [
         "994",
         0
       ],
-      "image": [
-        "4005",
+      "image_1": [
+        "2065",
         0
       ],
-      "crop": "none"
+      "image_2": [
+        "405",
+        0
+      ],
+      "strength_1": [
+        "4002",
+        0
+      ],
+      "strength_2": [
+        "4003",
+        0
+      ],
+      "crop": "disabled",
+      "combine_embeds": "sum",
+      "force_offload": true
     },
-    "class_type": "CLIPVisionEncode",
+    "class_type": "WanVideoClipVisionEncode",
     "_meta": {
-      "title": "S4 clip vision (blend)",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
+      "title": "S2 clip vision",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4010": {
+    "inputs": {
+      "positive": [
+        "6",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ]
+    },
+    "class_type": "WanVideoTextEmbedBridge",
+    "_meta": {
+      "title": "S1 / text bridge",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4015": {
+    "inputs": {
+      "original_text_embeds": [
+        "4010",
+        0
+      ],
+      "nag_text_embeds": [
+        "4014",
+        0
+      ],
+      "nag_scale": 11.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "inplace": false
+    },
+    "class_type": "WanVideoApplyNAG",
+    "_meta": {
+      "title": "S1 / NAG",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4011": {
+    "inputs": {
+      "positive": [
+        "2001",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ]
+    },
+    "class_type": "WanVideoTextEmbedBridge",
+    "_meta": {
+      "title": "S2 / text bridge",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4016": {
+    "inputs": {
+      "original_text_embeds": [
+        "4011",
+        0
+      ],
+      "nag_text_embeds": [
+        "4014",
+        0
+      ],
+      "nag_scale": 11.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "inplace": false
+    },
+    "class_type": "WanVideoApplyNAG",
+    "_meta": {
+      "title": "S2 / NAG",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4012": {
+    "inputs": {
+      "positive": [
+        "2002",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ]
+    },
+    "class_type": "WanVideoTextEmbedBridge",
+    "_meta": {
+      "title": "S3 / text bridge",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4017": {
+    "inputs": {
+      "original_text_embeds": [
+        "4012",
+        0
+      ],
+      "nag_text_embeds": [
+        "4014",
+        0
+      ],
+      "nag_scale": 11.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "inplace": false
+    },
+    "class_type": "WanVideoApplyNAG",
+    "_meta": {
+      "title": "S3 / NAG",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4013": {
+    "inputs": {
+      "positive": [
+        "2003",
+        0
+      ],
+      "negative": [
+        "1006",
+        0
+      ]
+    },
+    "class_type": "WanVideoTextEmbedBridge",
+    "_meta": {
+      "title": "S4 / text bridge",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4018": {
+    "inputs": {
+      "original_text_embeds": [
+        "4013",
+        0
+      ],
+      "nag_text_embeds": [
+        "4014",
+        0
+      ],
+      "nag_scale": 11.0,
+      "nag_tau": 2.5,
+      "nag_alpha": 0.25,
+      "inplace": false
+    },
+    "class_type": "WanVideoApplyNAG",
+    "_meta": {
+      "title": "S4 / NAG",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4014": {
+    "inputs": {
+      "positive": [
+        "1006",
+        0
+      ]
+    },
+    "class_type": "WanVideoTextEmbedBridge",
+    "_meta": {
+      "title": "NAG text bridge",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   }
 }

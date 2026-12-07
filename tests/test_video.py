@@ -49,6 +49,7 @@ def test_resolve_multi_workflow(wf21):
         assert key in nodes
     assert len(nodes["i2v"]) == 4
     assert len(nodes["samplers"]) == 4
+    assert len(nodes["nag"]) == 4
     assert len(nodes["anchors"]) == 3
     assert len(nodes["tails"]) == 3
     assert len(nodes["crossfades"]) == 9
@@ -82,9 +83,15 @@ def test_build_multi_5s(wf21):
     assert nodes["image"]["inputs"]["image"] == "ComfyUI_prev_00001_.png"
     assert nodes["duration_index"]["inputs"]["value"] == 0
     assert nodes["seed"]["inputs"]["seed"] == 9
-    assert all(n["inputs"]["length"] == 81 for n in nodes["i2v"])
+    assert all(n["inputs"]["num_frames"] == 81 for n in nodes["i2v"])
     assert all(n["inputs"]["steps"] == 4 for n in nodes["samplers"])
-    assert all(n["inputs"]["noise_seed"] == ["1024", 0] for n in nodes["samplers"])
+    assert all(n["inputs"]["seed"] == ["1024", 0] for n in nodes["samplers"])
+    assert all(n["inputs"]["scheduler"] == "euler" for n in nodes["samplers"])
+    assert all(n["inputs"]["shift"] == 3.0 for n in nodes["samplers"])
+    assert all(n["inputs"]["cfg"] == 1.0 for n in nodes["samplers"])
+    assert all(n["inputs"]["nag_scale"] == 11 for n in nodes["nag"])
+    assert all(n["inputs"]["nag_alpha"] == 0.25 for n in nodes["nag"])
+    assert all(n["inputs"]["nag_tau"] == 2.5 for n in nodes["nag"])
     assert all(n["inputs"]["batch_index"] == 80 and n["inputs"]["length"] == 1 for n in nodes["anchors"])
     assert all(n["inputs"]["batch_index"] == 0 and n["inputs"]["length"] == 81 for n in nodes["tails"])
     assert all(
@@ -150,7 +157,7 @@ def test_build_multi_frames_snap_and_injection(wf21):
     )
     nodes = _multi_nodes(built)
     assert meta["frames"] == 101  # nearest 4n+1
-    assert all(n["inputs"]["length"] == 101 for n in nodes["i2v"])
+    assert all(n["inputs"]["num_frames"] == 101 for n in nodes["i2v"])
     assert all(n["inputs"]["batch_index"] == 100 for n in nodes["anchors"])
     assert all(n["inputs"]["batch_index"] == 0 and n["inputs"]["length"] == 101 for n in nodes["tails"])
 
@@ -207,7 +214,7 @@ def test_build_multi_one_seed_node(wf21):
     )
     nodes = _multi_nodes(built)
     assert nodes["seed"]["inputs"]["seed"] == 123
-    assert all(n["inputs"]["noise_seed"] == ["1024", 0] for n in nodes["samplers"])
+    assert all(n["inputs"]["seed"] == ["1024", 0] for n in nodes["samplers"])
 
 
 def test_build_multi_lora_and_diffusion(wf21):
@@ -221,9 +228,10 @@ def test_build_multi_lora_and_diffusion(wf21):
         diffusion="Wan2.1-custom.safetensors",
     )
     nodes = _multi_nodes(built)
-    assert nodes["lora"]["inputs"]["lora_1"]["lora"] == "lora.sft"
-    assert nodes["lora"]["inputs"]["lora_1"]["strength"] == 0.5
-    assert nodes["unet"]["inputs"]["unet_name"] == "Wan2.1-custom.safetensors"
+    assert nodes["lora"]["inputs"]["lora_0"] == "lora.sft"
+    assert nodes["lora"]["inputs"]["strength_0"] == 0.5
+    assert nodes["lora"]["inputs"]["lora_1"] == "none"
+    assert nodes["unet"]["inputs"]["model"] == "Wan2.1-custom.safetensors"
 
 
 def test_build_multi_validations(wf21):
@@ -260,11 +268,11 @@ def test_deep_copy_not_mutating_source(wf21):
         wf21, "wan21", image="a.png", prompts=["p1"], duration=5, frames=100, steps=6
     )
     # The source workflow keeps its parameterised links...
-    assert wf21["998"]["inputs"]["length"] == ["4000", 0]
+    assert wf21["998"]["inputs"]["num_frames"] == ["4000", 0]
     assert wf21["2065"]["inputs"]["batch_index"] == ["4001", 0]
     assert wf21["2066"]["inputs"]["length"] == ["4000", 0]
     # ...while the built copy receives literal values from the backend.
-    assert built["998"]["inputs"]["length"] == 101
+    assert built["998"]["inputs"]["num_frames"] == 101
     assert built["2065"]["inputs"]["batch_index"] == 100
     assert built["2066"]["inputs"]["length"] == 101
 
