@@ -191,25 +191,6 @@
       "ver": "0.17.2"
     }
   },
-  "993": {
-    "inputs": {
-      "crop": "none",
-      "clip_vision": [
-        "994",
-        0
-      ],
-      "image": [
-        "2109",
-        0
-      ]
-    },
-    "class_type": "CLIPVisionEncode",
-    "_meta": {
-      "title": "CLIP Vision Encode",
-      "cnr_id": "comfy-core",
-      "ver": "0.18.2"
-    }
-  },
   "994": {
     "inputs": {
       "clip_name": "clip_vision_h.safetensors"
@@ -249,7 +230,7 @@
         0
       ],
       "clip_vision_output": [
-        "993",
+        "4008",
         0
       ],
       "start_image": [
@@ -510,7 +491,7 @@
         0
       ],
       "clip_vision_output": [
-        "993",
+        "4009",
         0
       ],
       "start_image": [
@@ -752,7 +733,7 @@
         0
       ],
       "clip_vision_output": [
-        "993",
+        "4010",
         0
       ],
       "start_image": [
@@ -994,7 +975,7 @@
         0
       ],
       "clip_vision_output": [
-        "993",
+        "4011",
         0
       ],
       "start_image": [
@@ -1285,6 +1266,194 @@
       "title": "last frame index (L-1)",
       "cnr_id": "comfyui-easy-use",
       "ver": "1.3.6"
+    }
+  },
+  "4002": {
+    "inputs": {
+      "value": 0.7
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "anchor clip strength",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "4003": {
+    "inputs": {
+      "value": 0.3
+    },
+    "class_type": "PrimitiveFloat",
+    "_meta": {
+      "title": "original clip strength",
+      "cnr_id": "comfy-core",
+      "ver": "0.18.2"
+    }
+  },
+  "4004": {
+    "inputs": {
+      "clip_vision": [
+        "994",
+        0
+      ],
+      "image_1": [
+        "405",
+        0
+      ],
+      "strength_1": 1.0,
+      "strength_2": 1.0,
+      "crop": "disabled",
+      "combine_embeds": "average",
+      "force_offload": true
+    },
+    "class_type": "WanVideoClipVisionEncode",
+    "_meta": {
+      "title": "S1 clip vision (embeds)",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4005": {
+    "inputs": {
+      "clip_vision": [
+        "994",
+        0
+      ],
+      "image_1": [
+        "2065",
+        0
+      ],
+      "image_2": [
+        "405",
+        0
+      ],
+      "strength_1": [
+        "4002",
+        0
+      ],
+      "strength_2": [
+        "4003",
+        0
+      ],
+      "crop": "disabled",
+      "combine_embeds": "sum",
+      "force_offload": true
+    },
+    "class_type": "WanVideoClipVisionEncode",
+    "_meta": {
+      "title": "S2 clip vision (blend)",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4006": {
+    "inputs": {
+      "clip_vision": [
+        "994",
+        0
+      ],
+      "image_1": [
+        "2076",
+        0
+      ],
+      "image_2": [
+        "405",
+        0
+      ],
+      "strength_1": [
+        "4002",
+        0
+      ],
+      "strength_2": [
+        "4003",
+        0
+      ],
+      "crop": "disabled",
+      "combine_embeds": "sum",
+      "force_offload": true
+    },
+    "class_type": "WanVideoClipVisionEncode",
+    "_meta": {
+      "title": "S3 clip vision (blend)",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4007": {
+    "inputs": {
+      "clip_vision": [
+        "994",
+        0
+      ],
+      "image_1": [
+        "2087",
+        0
+      ],
+      "image_2": [
+        "405",
+        0
+      ],
+      "strength_1": [
+        "4002",
+        0
+      ],
+      "strength_2": [
+        "4003",
+        0
+      ],
+      "crop": "disabled",
+      "combine_embeds": "sum",
+      "force_offload": true
+    },
+    "class_type": "WanVideoClipVisionEncode",
+    "_meta": {
+      "title": "S4 clip vision (blend)",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4008": {
+    "inputs": {
+      "image_embeds": [
+        "4004",
+        0
+      ]
+    },
+    "class_type": "WanClipEmbedsToCore",
+    "_meta": {
+      "title": "S1 clip vision bridge"
+    }
+  },
+  "4009": {
+    "inputs": {
+      "image_embeds": [
+        "4005",
+        0
+      ]
+    },
+    "class_type": "WanClipEmbedsToCore",
+    "_meta": {
+      "title": "S2 clip vision bridge"
+    }
+  },
+  "4010": {
+    "inputs": {
+      "image_embeds": [
+        "4006",
+        0
+      ]
+    },
+    "class_type": "WanClipEmbedsToCore",
+    "_meta": {
+      "title": "S3 clip vision bridge"
+    }
+  },
+  "4011": {
+    "inputs": {
+      "image_embeds": [
+        "4007",
+        0
+      ]
+    },
+    "class_type": "WanClipEmbedsToCore",
+    "_meta": {
+      "title": "S4 clip vision bridge"
     }
   }
 }
