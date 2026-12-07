@@ -86,7 +86,7 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
    configures LoRAs through the **visual row editor** of its modal
    (dropdown + strength, up to 4 rows; Generate, Edit, Video).
 4. **Upscale exposes only Seed** (+🎲); resolution/blend/color-correction were removed from the UI (they remain as workflow defaults).
-5. **Video frames = 81–161 per fragment** (4n+1). Wan 2.1 exposes the nominal duration (5/10/15/20 s → 1/2/3/4 fragments), frames per fragment, steps, crossfade and through-black; Wan 2.2 keeps its single-clip frames/steps controls.
+5. **Video frames = 81–161 per fragment** (4n+1). Wan 2.1 exposes the nominal duration (5/10/15/20 s → 1/2/3/4 fragments), frames per fragment, steps, crossfade, an optional CLIP-vision identity blend with its weight, and through-black; Wan 2.2 keeps its single-clip frames/steps controls.
 6. **No Custom AR option** in Generate (the hidden custom row is dead code and is not ported).
 7. **Action chips live INSIDE the prompt field** (landscape: bottom-right
    of the textarea — 🪄/🩹/🧩/✨; portrait: the compact bar field holds the

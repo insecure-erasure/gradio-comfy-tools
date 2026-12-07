@@ -526,7 +526,11 @@ empty and the prompt fills it; see also deviation 14):
   Two chips over the prompt:
   - **🎞️** shows `frames·duration` (e.g. `81·10s`). Its popover contains
     `⏳ Duration` (5/10/15/20 s), `🎞️ Frames / fragment` (81–161, 4n+1),
-    `🔀 Crossfade` (1–16 frames, default 6) and `🌑 Through black`.
+    `🔀 Crossfade` (1–16 frames, default 6), an optional `🧬` identity
+    blend with its `0..1` weight (default 0.5) and `🌑` through black.
+    The two checks and the weight share one icon-only row with native
+    tooltips; the weight is disabled while the blend is off. The 🎞️ chip
+    appends `🧬` and/or `🌑` when those options are selected.
   - **👣 Steps & seed**: `👣 Steps` 4–10 default 4 and `🌱 Seed` + `🎲`.
 - **Params (Wan 2.2)**: one prompt textarea; **🎞️ Frames** (81–161, 4n+1)
   and **👣 Steps & seed** as before.
@@ -1309,7 +1313,7 @@ the field (`.btn-col` moved inside `.prompt-input-wrap`):
     - **Generate 🖼️**: 📏 dimensions (shows the current aspect ratio, e.g.
       `2:3`) + 👣 steps & seed.
     - **Edit ✏️**: 👣 steps & seed + ⛶ extend padding/feathering.
-    - **Video 🎬**: 🎞️ frames·duration (popover: duration, frames/fragment, crossfade, through black) + 👣 steps & seed; Wan 2.1 splits the prompt into 1/2/3/4 fragment fields.
+    - **Video 🎬**: 🎞️ frames·duration (popover: duration, frames/fragment, crossfade, optional identity blend + weight, through black) + 👣 steps & seed; Wan 2.1 splits the prompt into 1/2/3/4 fragment fields. The chip appends 🧬/🌑 when those options are selected.
     - **Upscale 🔍**: NO chips — it has no prompt textarea, so its seed
       control stays directly in the params pane (as before).
 The 👣 chips show `steps 🎲` while the seed is random and drop the dice
