@@ -1073,7 +1073,7 @@ def api_video(body: dict) -> dict:
             clip_blend = clip_blend_raw.strip().lower() in {"1", "true", "yes", "on"}
         else:
             clip_blend = bool(clip_blend_raw)
-        clip_blend_weight = float(body.get("clip_blend_weight", 0.3))
+        clip_blend_weight = float(body.get("clip_blend_weight", 0.5))
         seed = _resolve_request_seed(body, "video")
         url = generate_video(
             s,

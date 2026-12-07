@@ -98,8 +98,8 @@ def test_build_multi_5s(wf21):
     assert nodes["black_pad"]["inputs"]["batch_size"] == 6
     assert nodes["seam"]["inputs"]["value"] is False
     assert nodes["clip_blend_index"]["inputs"]["value"] == 0
-    assert nodes["clip_anchor_strength"]["inputs"]["value"] == 0.7
-    assert nodes["clip_original_strength"]["inputs"]["value"] == 0.3
+    assert nodes["clip_anchor_strength"]["inputs"]["value"] == 0.5
+    assert nodes["clip_original_strength"]["inputs"]["value"] == 0.5
     assert meta == {
         "model_version": "wan21",
         "mode": "multi",
@@ -111,7 +111,7 @@ def test_build_multi_5s(wf21):
         "crossfade": 6,
         "seam_mode": "dissolve",
         "clip_blend": False,
-        "clip_blend_weight": 0.3,
+        "clip_blend_weight": 0.5,
         "prompts": ["a cat walks"],
         "seed": 9,
         "image": "ComfyUI_prev_00001_.png",

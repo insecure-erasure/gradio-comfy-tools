@@ -54,7 +54,7 @@ Web application with five image and video tools powered by ComfyUI:
 - **Adjust**: press the adjust button over the image, move the brightness/contrast/saturation sliders (0% = neutral) and Apply. It is one ComfyUI node/one job; the result joins the gallery as `Adjusted`.
 - **Face swap**: set the **base image** (🖼️ or 🔗) and the **face image** (👨🏻), optionally add extra instructions, and press 🔄.
 - **Upscale**: set the source image and press 🔍.
-- **Generate a video**: set the source image, choose the duration (5/10/15/20 s), write one prompt per fragment, and press 🎬. In the 🎞️ chip, **🧬 Identity blend** is optional (off by default); when enabled, S1 uses the original image and S2–S4 mix the previous frame with the original (⚖️ weight, default 0.3 original / 0.7 previous) to keep identity while following the chain.
+- **Generate a video**: set the source image, choose the duration (5/10/15/20 s), write one prompt per fragment, and press 🎬. In the 🎞️ chip, **🧬 Identity blend** is optional (off by default); when enabled, S1 uses the original image and S2–S4 mix the previous frame with the original (🧬 weight, default 0.5 original / 0.5 previous) to keep identity while following the chain.
 
 ### Source images (Edit, Face swap, Upscale, Video)
 

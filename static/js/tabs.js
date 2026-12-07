@@ -715,8 +715,12 @@ function updatePromptChips() {
     if (currentTab === 'video' && toolbarValues.vidVersion === 'wan21') {
       const d = document.getElementById('videoDuration');
       const blend = document.getElementById('videoClipBlend');
-      const blendMark = (blend && blend.checked) ? ' 🧬' : '';
-      framesLabel.textContent = `${(f && f.value) || '81'}·${(d && d.value) || '5'}s${blendMark}`;
+      const black = document.getElementById('videoThroughBlack');
+      const marks = [
+        (blend && blend.checked) ? '🧬' : '',
+        (black && black.checked) ? '🌑' : '',
+      ].filter(Boolean).join(' ');
+      framesLabel.textContent = `${(f && f.value) || '81'}·${(d && d.value) || '5'}s${marks ? ` ${marks}` : ''}`;
     } else {
       framesLabel.textContent = (f && f.value) ? f.value : '—';
     }

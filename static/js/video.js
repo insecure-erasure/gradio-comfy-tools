@@ -70,14 +70,12 @@ function syncVideoPromptFields() {
   const durationRow = document.getElementById('videoDurationRow');
   const crossfadeRow = document.getElementById('videoCrossfadeRow');
   const throughRow = document.getElementById('videoThroughBlackRow');
-  const clipBlendRow = document.getElementById('videoClipBlendRow');
   const clipBlend = document.getElementById('videoClipBlend');
-  const clipWeightRow = document.getElementById('videoClipWeightRow');
+  const clipWeight = document.getElementById('videoClipWeight');
   if (durationRow) durationRow.hidden = !isMulti;
   if (crossfadeRow) crossfadeRow.hidden = !isMulti;
   if (throughRow) throughRow.hidden = !isMulti;
-  if (clipBlendRow) clipBlendRow.hidden = !isMulti;
-  if (clipWeightRow) clipWeightRow.hidden = !isMulti || !(clipBlend && clipBlend.checked);
+  if (clipWeight) clipWeight.disabled = !isMulti || !(clipBlend && clipBlend.checked);
 
   const framesLabel = document.getElementById('videoFramesLabel');
   if (framesLabel) {
@@ -102,9 +100,9 @@ function onVideoClipBlendChange() {
 
 function onVideoClipWeightInput() {
   const input = document.getElementById('videoClipWeight');
-  if (!input) return;
+  if (!input || input.disabled) return;
   let v = parseFloat(input.value);
-  if (!Number.isFinite(v)) v = 0.3;
+  if (!Number.isFinite(v)) v = 0.5;
   v = Math.min(1, Math.max(0, v));
   input.value = String(Math.round(v * 100) / 100);
   updatePromptChips();
@@ -113,9 +111,9 @@ function onVideoClipWeightInput() {
 
 function stepVideoClipWeight(d) {
   const input = document.getElementById('videoClipWeight');
-  if (!input) return;
+  if (!input || input.disabled) return;
   let v = parseFloat(input.value);
-  if (!Number.isFinite(v)) v = 0.3;
+  if (!Number.isFinite(v)) v = 0.5;
   v = Math.min(1, Math.max(0, v + d));
   input.value = String(Math.round(v * 100) / 100);
   onVideoClipWeightInput();
@@ -203,7 +201,7 @@ function generateVideo() {
     payload.clip_blend = !!(clipBlendEl && clipBlendEl.checked);
     payload.clip_blend_weight = Number.isFinite(clipWeight)
       ? Math.min(1, Math.max(0, clipWeight))
-      : 0.3;
+      : 0.5;
   }
 
   const pane = document.getElementById('videoOutputPane');
@@ -374,7 +372,7 @@ function resetVideo() {
   const clipBlendReset = document.getElementById('videoClipBlend');
   if (clipBlendReset) clipBlendReset.checked = false;
   const clipWeightReset = document.getElementById('videoClipWeight');
-  if (clipWeightReset) clipWeightReset.value = '0.3';
+  if (clipWeightReset) clipWeightReset.value = '0.5';
   document.getElementById('videoSteps').value = '4';
   document.getElementById('videoCrossfade').value = '6';
   document.getElementById('videoThroughBlack').checked = false;

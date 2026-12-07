@@ -1270,7 +1270,7 @@
   },
   "4002": {
     "inputs": {
-      "value": 0.7
+      "value": 0.5
     },
     "class_type": "PrimitiveFloat",
     "_meta": {
@@ -1281,7 +1281,7 @@
   },
   "4003": {
     "inputs": {
-      "value": 0.3
+      "value": 0.5
     },
     "class_type": "PrimitiveFloat",
     "_meta": {

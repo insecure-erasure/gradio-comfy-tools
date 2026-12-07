@@ -736,7 +736,7 @@ compatible.
 | Prompt fields | `prompts` (1/2/3/4 strings) | `P1` … `P4` |
 | Negative Prompt (extra) | `negative_prompt` | `Negative Prompt` (concatenated with `Default Wan negative prompt`) |
 | 🧬 Identity blend | `clip_blend` (bool, default false) | `clip blend (0=off 1=on)` + `S2/S3/S4 clip vision switch` |
-| ⚖️ Original ↔ previous frame | `clip_blend_weight` (0..1, default 0.3) | `anchor clip strength` = 1-w; `original clip strength` = w |
+| 🧬 Identity weight | `clip_blend_weight` (0..1, default 0.5) | `anchor clip strength` = 1-w; `original clip strength` = w |
 | Modal: Diffusion model (JSON) | `diffusion` (object wan21 / array wan22 with `path`) | `Load Diffusion Model`(s) per `path` (high/low) |
 | Modal: LoRA config (JSON) | `lora_config` (supports `path` high/low) | `Power Lora Loader (rgthree)` (filtered per path) |
 

@@ -191,7 +191,7 @@ steps, crossfade, through-black, one prompt per fragment and a single seed.
 | `crossfade` | int, default 6 | 1–16 and < frames; injected into every CrossFadeImages + black pad |
 | `seam_mode` | `"dissolve"` / `"black"` | through-black boolean |
 | `clip_blend` | bool, default false | enable the optional CLIP-vision identity blend (Wan 2.1) |
-| `clip_blend_weight` | float, default 0.3 | 0..1 original-image influence; anchor = 1-w |
+| `clip_blend_weight` | float, default 0.5 | 0..1 original-image influence; anchor = 1-w |
 | `negative_prompt` | str, default "" | extra, concatenated with the Wan default |
 | `seed` | int, default -1 | -1 = random; ONE seed node for all Wan 2.1 KSamplers |
 
