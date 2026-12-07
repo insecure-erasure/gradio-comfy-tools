@@ -115,7 +115,7 @@
   "876": {
     "inputs": {
       "model": [
-        "822",
+        "4021",
         0
       ],
       "image_embeds": [
@@ -448,7 +448,7 @@
   "2062": {
     "inputs": {
       "model": [
-        "822",
+        "4021",
         0
       ],
       "image_embeds": [
@@ -685,7 +685,7 @@
   "2073": {
     "inputs": {
       "model": [
-        "822",
+        "4021",
         0
       ],
       "image_embeds": [
@@ -922,7 +922,7 @@
   "2084": {
     "inputs": {
       "model": [
-        "822",
+        "4021",
         0
       ],
       "image_embeds": [
@@ -1498,6 +1498,39 @@
     "class_type": "WanVideoTextEmbedBridge",
     "_meta": {
       "title": "NAG text bridge",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4020": {
+    "inputs": {
+      "blocks_to_swap": 10,
+      "offload_img_emb": false,
+      "offload_txt_emb": false,
+      "use_non_blocking": true,
+      "vace_blocks_to_swap": 0,
+      "prefetch_blocks": 0,
+      "block_swap_debug": false
+    },
+    "class_type": "WanVideoBlockSwap",
+    "_meta": {
+      "title": "Block Swap",
+      "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4021": {
+    "inputs": {
+      "model": [
+        "822",
+        0
+      ],
+      "block_swap_args": [
+        "4020",
+        0
+      ]
+    },
+    "class_type": "WanVideoSetBlockSwap",
+    "_meta": {
+      "title": "Set Block Swap",
       "cnr_id": "ComfyUI-WanVideoWrapper"
     }
   }
