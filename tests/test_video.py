@@ -45,7 +45,11 @@ def test_duration_mapping():
 
 def test_resolve_multi_workflow(wf21):
     nodes = resolve_multi_workflow(wf21)
-    for key in ("p1", "p2", "p3", "p4", "negative", "image", "seed", "duration_index", "seam", "black_pad"):
+    for key in (
+        "p1", "p2", "p3", "p4", "negative", "image", "seed",
+        "clip_blend_index", "clip_anchor_strength", "clip_original_strength",
+        "duration_index", "seam", "black_pad",
+    ):
         assert key in nodes
     assert len(nodes["i2v"]) == 4
     assert len(nodes["samplers"]) == 4
@@ -93,6 +97,9 @@ def test_build_multi_5s(wf21):
     )
     assert nodes["black_pad"]["inputs"]["batch_size"] == 6
     assert nodes["seam"]["inputs"]["value"] is False
+    assert nodes["clip_blend_index"]["inputs"]["value"] == 0
+    assert nodes["clip_anchor_strength"]["inputs"]["value"] == 0.7
+    assert nodes["clip_original_strength"]["inputs"]["value"] == 0.3
     assert meta == {
         "model_version": "wan21",
         "mode": "multi",
@@ -103,10 +110,37 @@ def test_build_multi_5s(wf21):
         "steps": 4,
         "crossfade": 6,
         "seam_mode": "dissolve",
+        "clip_blend": False,
+        "clip_blend_weight": 0.3,
         "prompts": ["a cat walks"],
         "seed": 9,
         "image": "ComfyUI_prev_00001_.png",
     }
+
+
+def test_build_multi_clip_blend(wf21):
+    built, meta = build_workflow(
+        wf21,
+        "wan21",
+        image="a.png",
+        prompts=["p1"],
+        duration=5,
+        clip_blend=True,
+        clip_blend_weight=0.25,
+    )
+    nodes = _multi_nodes(built)
+    assert nodes["clip_blend_index"]["inputs"]["value"] == 1
+    assert nodes["clip_anchor_strength"]["inputs"]["value"] == 0.75
+    assert nodes["clip_original_strength"]["inputs"]["value"] == 0.25
+    assert meta["clip_blend"] is True
+    assert meta["clip_blend_weight"] == 0.25
+
+    for bad in (-0.1, 1.1):
+        with pytest.raises(VideoError):
+            build_workflow(
+                wf21, "wan21", image="a.png", prompts=["p1"],
+                duration=5, clip_blend_weight=bad,
+            )
 
 
 @pytest.mark.parametrize(

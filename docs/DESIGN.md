@@ -148,6 +148,6 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
 | `adjust_image.json` | Edit (Adjust) | `LayerColor: Brightness & Contrast` — one deterministic node for brightness/contrast/saturation |
 | `face_swap.json` | Face swap | flux-2-klein + head-swap LoRA + face extraction + ColorMatch |
 | `seedvr2_upscale.json` | Upscale | SeedVR2 |
-| `generate_video_multi.json` | Video | Wan 2.1 4-segment chained flow (1/2/3/4 fragments), with CLIP-vision embedding blend |
+| `generate_video_multi.json` | Video | Wan 2.1 4-segment chained flow (1/2/3/4 fragments), with optional CLIP-vision embedding blend |
 | `generate_video_wan22.json` | Video | Wan 2.2 dual high/low path |
 

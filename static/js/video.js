@@ -70,9 +70,14 @@ function syncVideoPromptFields() {
   const durationRow = document.getElementById('videoDurationRow');
   const crossfadeRow = document.getElementById('videoCrossfadeRow');
   const throughRow = document.getElementById('videoThroughBlackRow');
+  const clipBlendRow = document.getElementById('videoClipBlendRow');
+  const clipBlend = document.getElementById('videoClipBlend');
+  const clipWeightRow = document.getElementById('videoClipWeightRow');
   if (durationRow) durationRow.hidden = !isMulti;
   if (crossfadeRow) crossfadeRow.hidden = !isMulti;
   if (throughRow) throughRow.hidden = !isMulti;
+  if (clipBlendRow) clipBlendRow.hidden = !isMulti;
+  if (clipWeightRow) clipWeightRow.hidden = !isMulti || !(clipBlend && clipBlend.checked);
 
   const framesLabel = document.getElementById('videoFramesLabel');
   if (framesLabel) {
@@ -88,6 +93,32 @@ function syncVideoPromptFields() {
 function onVideoDurationChange() {
   syncVideoPromptFields();
   savePersistedState();
+}
+
+function onVideoClipBlendChange() {
+  syncVideoPromptFields();
+  savePersistedState();
+}
+
+function onVideoClipWeightInput() {
+  const input = document.getElementById('videoClipWeight');
+  if (!input) return;
+  let v = parseFloat(input.value);
+  if (!Number.isFinite(v)) v = 0.3;
+  v = Math.min(1, Math.max(0, v));
+  input.value = String(Math.round(v * 100) / 100);
+  updatePromptChips();
+  savePersistedState();
+}
+
+function stepVideoClipWeight(d) {
+  const input = document.getElementById('videoClipWeight');
+  if (!input) return;
+  let v = parseFloat(input.value);
+  if (!Number.isFinite(v)) v = 0.3;
+  v = Math.min(1, Math.max(0, v + d));
+  input.value = String(Math.round(v * 100) / 100);
+  onVideoClipWeightInput();
 }
 
 function onVideoVersionChange() {
@@ -166,6 +197,13 @@ function generateVideo() {
     payload.duration = videoDurationValue();
     payload.crossfade = parseInt(document.getElementById('videoCrossfade')?.value) || 6;
     payload.seam_mode = document.getElementById('videoThroughBlack')?.checked ? 'black' : 'dissolve';
+    const clipBlendEl = document.getElementById('videoClipBlend');
+    const clipWeightEl = document.getElementById('videoClipWeight');
+    const clipWeight = parseFloat(clipWeightEl?.value);
+    payload.clip_blend = !!(clipBlendEl && clipBlendEl.checked);
+    payload.clip_blend_weight = Number.isFinite(clipWeight)
+      ? Math.min(1, Math.max(0, clipWeight))
+      : 0.3;
   }
 
   const pane = document.getElementById('videoOutputPane');
@@ -333,6 +371,10 @@ function resetVideo() {
   toolbarValues.vidVersion = 'wan21';
   document.getElementById('videoDuration').value = '5';
   document.getElementById('videoFrames').value = '81';
+  const clipBlendReset = document.getElementById('videoClipBlend');
+  if (clipBlendReset) clipBlendReset.checked = false;
+  const clipWeightReset = document.getElementById('videoClipWeight');
+  if (clipWeightReset) clipWeightReset.value = '0.3';
   document.getElementById('videoSteps').value = '4';
   document.getElementById('videoCrossfade').value = '6';
   document.getElementById('videoThroughBlack').checked = false;

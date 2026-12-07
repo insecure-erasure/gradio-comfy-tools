@@ -83,6 +83,8 @@ MIN_STEPS, MAX_STEPS = 4, 10
 DEFAULT_FRAMES = 81
 DEFAULT_CROSSFADE = 6
 MIN_CROSSFADE, MAX_CROSSFADE = 1, 16
+DEFAULT_CLIP_BLEND = False
+DEFAULT_CLIP_BLEND_WEIGHT = 0.3
 
 # Nominal duration -> number of chained fragments / prompt count.
 DURATION_FRAGMENTS = {5: 1, 10: 2, 15: 3, 20: 4}
@@ -159,6 +161,9 @@ MULTI_COMMON_TITLES = {
     "msampling": "ModelSamplingSD3",
     "sage": "SageAttention",
     "seed": "Seed",
+    "clip_blend_index": "clip blend (0=off 1=on)",
+    "clip_anchor_strength": "anchor clip strength",
+    "clip_original_strength": "original clip strength",
     "duration_index": "duration index (0=5s 1=10s 2=15s 3=20s)",
     "seam": "seam mode (dip to black)",
     "black_pad": "black pad",
@@ -252,6 +257,13 @@ def _as_int(value: Any, field: str) -> int:
         raise VideoError(f"{field} must be an integer, got {value!r}") from exc
 
 
+def _as_float(value: Any, field: str) -> float:
+    try:
+        return float(value)
+    except (TypeError, ValueError) as exc:
+        raise VideoError(f"{field} must be a number, got {value!r}") from exc
+
+
 def _normalize_seam_mode(value: Any) -> bool:
     """Return True for through-black, False for a normal dissolve."""
     mode = str(value or "dissolve").strip().lower()
@@ -304,6 +316,8 @@ def _build_multi_workflow(
     duration: int,
     crossfade: int,
     seam_mode: str,
+    clip_blend: bool,
+    clip_blend_weight: float,
     lora_config: str,
     diffusion: str,
 ) -> tuple[dict[str, dict], dict[str, Any]]:
@@ -330,6 +344,12 @@ def _build_multi_workflow(
         raise VideoError("crossfade must be smaller than frames")
 
     seam_black = _normalize_seam_mode(seam_mode)
+    resolved_clip_blend = bool(clip_blend)
+    resolved_clip_weight = _as_float(clip_blend_weight, "clip_blend_weight")
+    if not (0.0 <= resolved_clip_weight <= 1.0):
+        raise VideoError(
+            f"clip_blend_weight must be in [0, 1], got {resolved_clip_weight}"
+        )
     seed_arg = _common.resolve_seed(seed, max_value=_common.EASY_SEED_MAX)
     loras = _common.parse_lora_config(lora_config)
     diffusion_override = _parse_diffusion_config("wan21", diffusion)
@@ -385,6 +405,13 @@ def _build_multi_workflow(
     # Through-black boolean.
     nodes["seam"]["inputs"]["value"] = seam_black
 
+    # Optional CLIP-vision embedding blend. Off uses the original image for
+    # every segment; on blends the previous segment's last frame with the
+    # original image for S2-S4. The weight is the original-image influence.
+    nodes["clip_blend_index"]["inputs"]["value"] = 1 if resolved_clip_blend else 0
+    nodes["clip_anchor_strength"]["inputs"]["value"] = 1.0 - resolved_clip_weight
+    nodes["clip_original_strength"]["inputs"]["value"] = resolved_clip_weight
+
     # Diffusion model + LoRAs + sampling/NAG defaults.
     unet_name = cfg["diffusion_model"]
     if "main" in diffusion_override:
@@ -406,6 +433,8 @@ def _build_multi_workflow(
         "steps": resolved_steps,
         "crossfade": resolved_crossfade,
         "seam_mode": "black" if seam_black else "dissolve",
+        "clip_blend": resolved_clip_blend,
+        "clip_blend_weight": resolved_clip_weight,
         "prompts": prompt_list[:fragments],
         "seed": seed_arg,
         "image": image,
@@ -427,6 +456,8 @@ def build_workflow(
     duration: int = 5,
     crossfade: int = DEFAULT_CROSSFADE,
     seam_mode: str = "dissolve",
+    clip_blend: bool = DEFAULT_CLIP_BLEND,
+    clip_blend_weight: float = DEFAULT_CLIP_BLEND_WEIGHT,
     lora_config: str = "[]",
     diffusion: str = "",
 ) -> tuple[dict[str, dict], dict[str, Any]]:
@@ -449,6 +480,8 @@ def build_workflow(
             duration=duration,
             crossfade=crossfade,
             seam_mode=seam_mode,
+            clip_blend=clip_blend,
+            clip_blend_weight=clip_blend_weight,
             lora_config=lora_config,
             diffusion=diffusion,
         )
@@ -552,6 +585,8 @@ def generate_video(
     duration: int = 5,
     crossfade: int = DEFAULT_CROSSFADE,
     seam_mode: str = "dissolve",
+    clip_blend: bool = DEFAULT_CLIP_BLEND,
+    clip_blend_weight: float = DEFAULT_CLIP_BLEND_WEIGHT,
     lora_config: str = "[]",
     diffusion: str = "",
     timeout: float | None = None,
@@ -577,6 +612,8 @@ def generate_video(
         duration=duration,
         crossfade=crossfade,
         seam_mode=seam_mode,
+        clip_blend=clip_blend,
+        clip_blend_weight=clip_blend_weight,
         lora_config=lora_config,
         diffusion=diffusion,
     )

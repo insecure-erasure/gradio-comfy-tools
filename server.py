@@ -1068,6 +1068,12 @@ def api_video(body: dict) -> dict:
         if prompts:
             prompt = prompts[0]
         _pending_prompt = prompt
+        clip_blend_raw = body.get("clip_blend", False)
+        if isinstance(clip_blend_raw, str):
+            clip_blend = clip_blend_raw.strip().lower() in {"1", "true", "yes", "on"}
+        else:
+            clip_blend = bool(clip_blend_raw)
+        clip_blend_weight = float(body.get("clip_blend_weight", 0.3))
         seed = _resolve_request_seed(body, "video")
         url = generate_video(
             s,
@@ -1081,6 +1087,8 @@ def api_video(body: dict) -> dict:
             duration=int(body.get("duration", 5)),
             crossfade=int(body.get("crossfade", 6)),
             seam_mode=str(body.get("seam_mode", "dissolve")),
+            clip_blend=clip_blend,
+            clip_blend_weight=clip_blend_weight,
             seed=seed,
             lora_config=str(body.get("lora_config", "[]")),
             diffusion=str(body.get("diffusion", "")),

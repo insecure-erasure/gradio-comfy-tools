@@ -509,6 +509,8 @@ def test_api_video_wan21_passes_multi_params(client, tmp_config, monkeypatch):
             "steps": 6,
             "crossfade": 4,
             "seam_mode": "black",
+            "clip_blend": True,
+            "clip_blend_weight": 0.4,
             "negative_prompt": "extra",
             "seed": "42",
         },
@@ -521,6 +523,8 @@ def test_api_video_wan21_passes_multi_params(client, tmp_config, monkeypatch):
     assert received["steps"] == 6
     assert received["crossfade"] == 4
     assert received["seam_mode"] == "black"
+    assert received["clip_blend"] is True
+    assert received["clip_blend_weight"] == 0.4
     assert received["negative_prompt"] == "extra"
     assert received["seed"] == 42
     assert resp.json()["filename"] == "out.mp4"

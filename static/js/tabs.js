@@ -714,7 +714,9 @@ function updatePromptChips() {
     const f = document.getElementById('videoFrames');
     if (currentTab === 'video' && toolbarValues.vidVersion === 'wan21') {
       const d = document.getElementById('videoDuration');
-      framesLabel.textContent = `${(f && f.value) || '81'}·${(d && d.value) || '5'}s`;
+      const blend = document.getElementById('videoClipBlend');
+      const blendMark = (blend && blend.checked) ? ' 🧬' : '';
+      framesLabel.textContent = `${(f && f.value) || '81'}·${(d && d.value) || '5'}s${blendMark}`;
     } else {
       framesLabel.textContent = (f && f.value) ? f.value : '—';
     }

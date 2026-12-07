@@ -14,7 +14,7 @@ const PERSIST_FIELDS = {
   edit: ['editSteps', 'editSeed', 'editSeedRandom', 'editColorMatch', 'editPadTop', 'editPadBottom', 'editPadLeft', 'editPadRight', 'editFeather'],
   face_swap: ['fsSteps', 'fsCfg', 'fsSeed', 'fsSeedRandom', 'fsColorMatch'],
   upscale: ['upscaleSeed', 'upscaleSeedRandom'],
-  video: ['videoDuration', 'videoFrames', 'videoSteps', 'videoCrossfade', 'videoThroughBlack', 'videoSeed', 'videoSeedRandom', 'promptInputVideo2', 'promptInputVideo3', 'promptInputVideo4'],
+  video: ['videoDuration', 'videoFrames', 'videoSteps', 'videoCrossfade', 'videoThroughBlack', 'videoClipBlend', 'videoClipWeight', 'videoSeed', 'videoSeedRandom', 'promptInputVideo2', 'promptInputVideo3', 'promptInputVideo4'],
 };
 
 function loadPersistedState() {

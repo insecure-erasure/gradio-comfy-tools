@@ -190,6 +190,8 @@ steps, crossfade, through-black, one prompt per fragment and a single seed.
 | `steps` | int, default 4 | 4–10; applied to every KSampler; wan22 odd → even |
 | `crossfade` | int, default 6 | 1–16 and < frames; injected into every CrossFadeImages + black pad |
 | `seam_mode` | `"dissolve"` / `"black"` | through-black boolean |
+| `clip_blend` | bool, default false | enable the optional CLIP-vision identity blend (Wan 2.1) |
+| `clip_blend_weight` | float, default 0.3 | 0..1 original-image influence; anchor = 1-w |
 | `negative_prompt` | str, default "" | extra, concatenated with the Wan default |
 | `seed` | int, default -1 | -1 = random; ONE seed node for all Wan 2.1 KSamplers |
 
@@ -207,24 +209,30 @@ steps, crossfade, through-black, one prompt per fragment and a single seed.
 | every `CrossFadeImages` | `transition_start_index = -crossfade`, `transitioning_frames = crossfade` |
 | `black pad` | `batch_size = crossfade` |
 | `seam mode (dip to black)` | boolean |
+| `clip blend (0=off 1=on)` | 0/1 from `clip_blend` |
+| `anchor clip strength` / `original clip strength` | 1-w / w from `clip_blend_weight` |
 | `Load Diffusion Model` / `Power Lora Loader` | model override / LoRAs |
 | `Negative Prompt` | extra negative (default Wan negative untouched) |
 | `Frame Interpolate` | model `rife_v4.26` (already in the workflow) |
 
-### CLIP-vision blend (workflow-fixed)
+### CLIP-vision blend (optional)
 
-`S1 / I2V` … `S4 / I2V` take `clip_vision_output` from the project custom node
+The blend is off by default. When `clip_blend` is false, all four segments use
+the original image through the core `CLIPVisionEncode` (993). When true, S1
+still uses the original and S2–S4 use the project custom node
 `WanClipEmbedsToCore`, fed by `WanVideoClipVisionEncode`:
 
-- S1: original image only.
 - S2–S4: anchor (previous segment's last frame) + original image,
-  `strength_1 = 0.7`, `strength_2 = 0.3`, `combine_embeds = "sum"`.
+  `combine_embeds = "sum"`;
+- `anchor clip strength = 1 - clip_blend_weight`;
+- `original clip strength = clip_blend_weight`.
 
-The bridge copies `clip_embeds` to `penultimate_hidden_states`, the field core
-Wan I2V consumes. The weights are workflow `PrimitiveFloat` nodes 4002/4003;
-they are not backend parameters. Install
-`custom_nodes/wan_clip_bridge` in ComfyUI before running this workflow, and
-keep WanVideoWrapper installed for `WanVideoClipVisionEncode`.
+The lazy `S2/S3/S4 clip vision switch` selects the original (993) or the
+blended bridge. The bridge copies `clip_embeds` to
+`penultimate_hidden_states`, the field core Wan I2V consumes. Install
+`custom_nodes/wan_clip_bridge` in ComfyUI before running this workflow (it is
+required to load the graph even when the blend is off), and keep
+WanVideoWrapper installed for `WanVideoClipVisionEncode`.
 
 ### Manual validation (A4) ✅
 Done: the simplified Wan 2.1 chain and Wan 2.2 frames100→101 steps5→6

@@ -708,16 +708,20 @@ nominal duration selects how many fragments are executed: **5 s → 1**, **10 s
 → 2**, **15 s → 3**, **20 s → 4**. The final output switch is lazy, so only
 the selected segments run. Wan 2.2 keeps the dual high/low workflow.
 
-The CLIP-vision conditioning is a fixed workflow feature, not a UI control.
-S1 uses the original image; S2–S4 blend the previous segment's last frame
-(anchor) with the original image through `WanVideoClipVisionEncode`
-(`strength_1 = 0.7`, `strength_2 = 0.3`, `combine_embeds = "sum"`). The
-project custom node `WanClipEmbedsToCore` converts the resulting
-`WANVIDIMAGE_CLIPEMBEDS` into the core `CLIP_VISION_OUTPUT` expected by
-`WanImageToVideo`, copying `clip_embeds` to `penultimate_hidden_states`.
-Only the CLIP-vision node from WanVideoWrapper is used; the diffusion model
-still loads through the core `UNETLoader` / `KSamplerAdvanced` path, so the
-nvfp4 checkpoint remains compatible.
+The CLIP-vision conditioning has an optional identity blend, **off by
+default**. When off, all four segments use the original image's CLIP vision.
+When on, S1 still uses the original image and S2–S4 blend the previous
+segment's last frame (anchor) with the original image through
+`WanVideoClipVisionEncode` (`combine_embeds = "sum"`). The project custom
+node `WanClipEmbedsToCore` converts the resulting `WANVIDIMAGE_CLIPEMBEDS`
+into the core `CLIP_VISION_OUTPUT` expected by `WanImageToVideo`, copying
+`clip_embeds` to `penultimate_hidden_states`. `clip_blend` toggles the
+feature and `clip_blend_weight` (0..1) is the original-image influence: the
+workflow sets `anchor clip strength = 1 - weight` and
+`original clip strength = weight`. Only the CLIP-vision node from
+WanVideoWrapper is used; the diffusion model still loads through the core
+`UNETLoader` / `KSamplerAdvanced` path, so the nvfp4 checkpoint remains
+compatible.
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
@@ -731,7 +735,8 @@ nvfp4 checkpoint remains compatible.
 | 🌱 Seed + 🎲 | `seed` (0…2^50; 🎲 → random en cliente) | single `Seed` node shared by all four KSamplers (wan22: `EasySeed`) |
 | Prompt fields | `prompts` (1/2/3/4 strings) | `P1` … `P4` |
 | Negative Prompt (extra) | `negative_prompt` | `Negative Prompt` (concatenated with `Default Wan negative prompt`) |
-| — (fixed in workflow) | — | `WanVideoClipVisionEncode` (S2–S4 anchor + original, 0.7/0.3) → `Wan Clip Embeds → Core CLIP Vision` → `S1 / I2V` … `S4 / I2V` |
+| 🧬 Identity blend | `clip_blend` (bool, default false) | `clip blend (0=off 1=on)` + `S2/S3/S4 clip vision switch` |
+| ⚖️ Original ↔ previous frame | `clip_blend_weight` (0..1, default 0.3) | `anchor clip strength` = 1-w; `original clip strength` = w |
 | Modal: Diffusion model (JSON) | `diffusion` (object wan21 / array wan22 with `path`) | `Load Diffusion Model`(s) per `path` (high/low) |
 | Modal: LoRA config (JSON) | `lora_config` (supports `path` high/low) | `Power Lora Loader (rgthree)` (filtered per path) |
 
@@ -745,10 +750,12 @@ shifts).
 
 Wan 2.1 requires the project custom node `custom_nodes/wan_clip_bridge`
 (`WanClipEmbedsToCore`) installed in ComfyUI's `custom_nodes` directory and a
-ComfyUI restart. Without it the workflow reports a missing node; without
-WanVideoWrapper's `WanVideoClipVisionEncode` the CLIP-vision inputs cannot be
-produced. The blend weights are the workflow `PrimitiveFloat` nodes 4002/4003;
-they are not exposed in the UI or injected by the backend.
+ComfyUI restart. The node is required to load the workflow even when the
+blend is off, because it is part of the graph. Without it the workflow reports
+a missing node; without WanVideoWrapper's `WanVideoClipVisionEncode` the
+blend path cannot be produced. The backend writes `clip blend (0=off 1=on)`
+and the two `PrimitiveFloat` strengths from `clip_blend` /
+`clip_blend_weight`.
 
 **Model config**:
 - **Wan 2.1 multi**: `Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors`, euler / simple, steps 4 (default), cfg 1.0, shift 3, NAG 11 / 0.25 / 2.5, `umt5-xxl-encoder-Q6_K.gguf`, `wan_2.1_vae.safetensors`.
