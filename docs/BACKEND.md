@@ -885,7 +885,7 @@ unknown id (`400 model 'x' not found`).
 ## 8. State and session
 
 - Per-tab parameter state, independent; persists across tab switches (kept in the frontend's DOM — tabs are never rebuilt).
-- Per-tab prompts (`promptsByTab`) — one prompt per generate/edit/video; Upscale has none. Saved/restored on tab switch and persisted to localStorage.
+- Per-tab prompts (`promptsByTab`) — one prompt per generate/edit/video; Wan 2.1 video additionally has P2–P4 fragment fields (stored as `promptInputVideo2/3/4`). Upscale has none. Saved/restored on tab switch and persisted to localStorage.
 - The advanced modal persists its values per tab for the session.
 - Reset (↺) restores defaults, clears the tab's output and cancels any running job (see `cancelIfRunning`).
 - Each tab's result persists for the session (not lost on tab switch).

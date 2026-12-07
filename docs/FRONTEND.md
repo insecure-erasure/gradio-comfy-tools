@@ -1285,7 +1285,7 @@ These are intentional, user-driven changes over the original `docs/mockup.html`:
 4. **Advanced modal**: LoRA JSON textarea replaced by the visual row editor;
    model name/diffusion are dropdowns from ComfyUI; video varies by Wan
    version (wan22 dual high/low); per-version config store.
-5. **Negative prompt**: moved into the advanced modal (video).
+5. **Negative prompt**: moved into the advanced modal (video); Wan 2.1's is an extra negative concatenated with the built-in Wan negative.
 6. **Upscale**: special compact layouts (portrait: seed + 🔍 in the pane,
    no bottom bar; landscape: 🔍 above the URL row in the pane).
 7. **Output fills the pane**: `width/height:100%` + `object-fit:contain`,
@@ -1309,7 +1309,7 @@ the field (`.btn-col` moved inside `.prompt-input-wrap`):
     - **Generate 🖼️**: 📏 dimensions (shows the current aspect ratio, e.g.
       `2:3`) + 👣 steps & seed.
     - **Edit ✏️**: 👣 steps & seed + ⛶ extend padding/feathering.
-    - **Video 🎬**: 🎞️ frames + 👣 steps & seed.
+    - **Video 🎬**: 🎞️ frames·duration (popover: duration, frames/fragment, crossfade, through black) + 👣 steps & seed; Wan 2.1 splits the prompt into 1/2/3/4 fragment fields.
     - **Upscale 🔍**: NO chips — it has no prompt textarea, so its seed
       control stays directly in the params pane (as before).
 The 👣 chips show `steps 🎲` while the seed is random and drop the dice

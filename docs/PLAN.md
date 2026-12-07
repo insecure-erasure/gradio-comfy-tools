@@ -289,7 +289,7 @@ mockup directly.
 | Edit ✏️ | 📁 upload → source field, 🔗 previous, 🖌️/🩹/🧩 (edit/restore/extend; 🩹 and 🧩 always active), compare slider for edit/restore + Original/Extended toggle for extend, crop editor (inline desktop / fullscreen mobile) with corner drag + presets + Original/Cropped toggle, adjust panel (brightness/contrast/saturation) with Original/Adjusted toggle, source `W × H` badge + Extend `Source/Output ≈` + live padding frame over the preview, 🕘 recent-source popover, spinner; params as 👣 + ⛶ chips (steps/seed/color match + padding/feathering — `refactor/unify-action-buttons`) | ✅ |
 | Face swap 👨🏻 | two source fields (base 🖼️ + face 👨🏻) with per-field URL/✓/upload, 🔗 previous → base, before/after compare slider, extracted-face overlay, two-line `Base/Face W × H` badge, 🕘 recent base+face popover; optional prompt; params (CFG/steps/seed/color match) as 👣 chip | ✅ |
 | Upscale 🔍 | special layouts (portrait: seed + 🔍 in pane, no bottom bar; landscape: 🔍 above URL row), compare slider, 📁/🔗, 🕘 recent-source popover, source `W × H` badge, reset; seed control stays directly in the pane (no chip — no prompt textarea) | ✅ |
-| Video 🎬 | real `<video>` player, Wan 2.1/2.2, frames/steps/seed as 🎞️+👣 chips (`refactor/unify-action-buttons`); ⚙️ modal varies by version (wan22 dual high/low models + LoRAs, per-version config store); negative prompt in modal; 🕘 recent-source popover | ✅ |
+| Video 🎬 | real `<video>` player, Wan 2.1/2.2; Wan 2.1 uses duration (5/10/15/20 s → 1/2/3/4 fragments), frames/fragment, steps, crossfade and through-black, with 1/2/3/4 split prompt fields and one shared seed; Wan 2.2 keeps frames/steps and a single prompt; 🎞️+👣 chips; ⚙️ modal per version; negative prompt in modal; 🕘 recent-source popover | ✅ |
 
 ### Shared UI behaviors (in static/js)
 - Loading spinner (96px ring) over the output pane while a job runs + `.busy`
@@ -335,7 +335,8 @@ mockup directly.
 - Video tab: **custom player** (`static/js/player.js` — bottom-centered
   ▶/⏸ + ⋮ controls, accent progress line, click/dblclick + fullscreen ⛶
   button; see docs/FRONTEND.md §3.5), Wan 2.1/2.2 selector,
-  frames/steps/seed wired to `/api/video`; negative prompt in the modal.
+  duration/frames/steps/crossfade/through-black and the split fragment prompts
+  wired to `/api/video`; one shared seed; negative prompt in the modal.
 - Upscale tab: special compact layouts (portrait seed+🔍 in pane; landscape
   🔍 above URL row).
 - Source URL field: **✓ confirm button** validates the value server-side

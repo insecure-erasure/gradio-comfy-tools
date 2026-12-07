@@ -18,7 +18,7 @@ and a full-width prompt bar at the bottom.
 | ✏️ Edit | edit_image | `edit_image.json`, `extend_image.json`, `crop_image.json`, `adjust_image.json` | `edit_image/` |
 | 👨🏻 Face swap | face_swap | `face_swap.json` | — (own workflow) |
 | 🔍 Upscale | upscale_image | `seedvr2_upscale.json` | `upscale_image/` |
-| 🎬 Video | generate_video | `generate_video.json`, `generate_video_wan22.json` | `generate_video/` |
+| 🎬 Video | generate_video | `generate_video_multi.json`, `generate_video_wan22.json` | `generate_video/` |
 
 ## Sources of truth
 
@@ -86,7 +86,7 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
    configures LoRAs through the **visual row editor** of its modal
    (dropdown + strength, up to 4 rows; Generate, Edit, Video).
 4. **Upscale exposes only Seed** (+🎲); resolution/blend/color-correction were removed from the UI (they remain as workflow defaults).
-5. **Video Frames = 81–161** (4n+1), not 5–161.
+5. **Video frames = 81–161 per fragment** (4n+1). Wan 2.1 exposes the nominal duration (5/10/15/20 s → 1/2/3/4 fragments), frames per fragment, steps, crossfade and through-black; Wan 2.2 keeps its single-clip frames/steps controls.
 6. **No Custom AR option** in Generate (the hidden custom row is dead code and is not ported).
 7. **Action chips live INSIDE the prompt field** (landscape: bottom-right
    of the textarea — 🪄/🩹/🧩/✨; portrait: the compact bar field holds the
@@ -123,14 +123,14 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
 | `server.py` | FastAPI app — renders templates/ + serves static/ + the API (reuses tools/) |
 | `comfy_client.py` | ComfyUI REST client (implemented — see docs/PLAN.md A0) |
 | `tools/` | Per-tool modules — `_common.py`, `generate.py`, `edit.py`, `extend.py`, `crop.py`, `adjust.py`, `face_swap.py`, `upscale.py`, `video.py` |
-| `workflows/` | ComfyUI workflow JSON files: `smart_generate_image.json`, `edit_image.json`, `extend_image.json`, `crop_image.json`, `adjust_image.json`, `face_swap.json`, `seedvr2_upscale.json`, `generate_video.json`, `generate_video_wan22.json` — see table below |
+| `workflows/` | ComfyUI workflow JSON files: `smart_generate_image.json`, `edit_image.json`, `extend_image.json`, `crop_image.json`, `adjust_image.json`, `face_swap.json`, `seedvr2_upscale.json`, `generate_video_multi.json`, `generate_video_wan22.json` — see table below |
 | `dev/check_env.py` | Validates a live ComfyUI (nodes + models) against `workflows/` — `python3 dev/check_env.py [BASE_URL]` |
 | `dev/smoke_client.py` | A0 end-to-end smoke test — health/upload/queue/poll/URL |
 | `dev/run_generate.py` | A1 Generate CLI — `--family zimage|krea2|flux2 --prompt "..." [--ar] [--mp] [--steps] [--seed] [--loras]` |
 | `dev/run_edit.py` | A2 Edit CLI — `--image <filename|URL> --mode edit|restore [--prompt] [--steps] [--seed] [--loras]` |
 | `dev/run_face_swap.py` | A7 Face swap CLI — `--image <filename|URL> --face <filename|URL> [--prompt] [--steps] [--cfg] [--seed]` |
 | `dev/run_upscale.py` | A3 Upscale CLI — `--image <filename|URL> [--seed]` |
-| `dev/run_video.py` | A4 Video CLI — `--image <filename|URL> --model wan21|wan22 --prompt "..." [--frames] [--steps] [--seed] [--negative] [--loras]` |
+| `dev/run_video.py` | A4 Video CLI — `--image <filename|URL> --model wan21|wan22 --prompt "..." [--prompts ...] [--duration 5|10|15|20] [--frames] [--steps] [--crossfade] [--seam] [--seed] [--negative] [--loras]` |
 | `dev/run_chain.py` | A5 full-chain CLI — generate → edit → upscale → video (filenames between steps) |
 | `dev/probe_previews.py` | Documents the raw ComfyUI per-step preview protocol (binary WS frames) — `python3 dev/probe_previews.py [--family krea2|flux2|zimage] [--steps N]` |
 | `dev/demo_chain_ws.py` | Dev/demo: a full generate → edit → upscale → video chain over the WS protocol |
@@ -147,6 +147,6 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
 | `adjust_image.json` | Edit (Adjust) | `LayerColor: Brightness & Contrast` — one deterministic node for brightness/contrast/saturation |
 | `face_swap.json` | Face swap | flux-2-klein + head-swap LoRA + face extraction + ColorMatch |
 | `seedvr2_upscale.json` | Upscale | SeedVR2 |
-| `generate_video.json` | Video | Wan 2.1 single path |
+| `generate_video_multi.json` | Video | Wan 2.1 4-segment chained flow (1/2/3/4 fragments) |
 | `generate_video_wan22.json` | Video | Wan 2.2 dual high/low path |
 
