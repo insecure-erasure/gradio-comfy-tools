@@ -816,6 +816,7 @@ function openChipPopover(kind) {
   }
   document.getElementById('chipPopoverTitle').textContent = title;
   // Show first so the popover has a measurable size.
+  pop.dataset.kind = kind;
   pop.classList.add('show');
   const chip = document.getElementById(CHIP_IDS[kind]);
   if (chip) {

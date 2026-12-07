@@ -959,6 +959,7 @@
     padding: 12px;
   }
   .chip-popover.show { display: block; }
+  .chip-popover[data-kind="frames"] { width: 240px; }
   /* Extend has two stepper columns + feathering, but the 280px base width
      is enough for four-digit values. Keep the same width as the other
      popovers for visual consistency. */
