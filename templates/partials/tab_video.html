@@ -75,12 +75,8 @@
             </div>
           </div>
         </div>
-        <!-- Single row: through black, identity blend and the identity weight -->
+        <!-- Single row: identity blend + weight, then through black -->
         <div class="field-row" id="videoThroughBlackRow">
-          <label class="check-label" title="Through black: dip to black between fragments">
-            <input type="checkbox" id="videoThroughBlack" onchange="updatePromptChips()">
-            🌑
-          </label>
           <label class="check-label" title="Identity blend: blend the previous frame and the original image in CLIP vision">
             <input type="checkbox" id="videoClipBlend" onchange="onVideoClipBlendChange()">
             🧬
@@ -92,6 +88,10 @@
               <button class="stepper-btn" onclick="stepVideoClipWeight(0.05)" title="More original image (1)">+</button>
             </div>
           </div>
+          <label class="check-label" title="Through black: dip to black between fragments">
+            <input type="checkbox" id="videoThroughBlack" onchange="updatePromptChips()">
+            🌑
+          </label>
         </div>
       </div>
       <div id="videoParamsStepSeed" data-chip-section="stepseed">
