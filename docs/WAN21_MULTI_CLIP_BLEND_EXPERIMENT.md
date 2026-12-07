@@ -198,6 +198,43 @@ RES4LYF. It interpolates the token sequence (bicubic) rather than truncating;
 watch prompt-adherence quality. If it is too lossy, the alternatives are a
 truncation/slice node or the wrapper T5 path with a safetensors umt5 encoder.
 
+## Blocker: nvfp4 checkpoint vs WanVideoWrapper
+
+After the text-length fix, sampling reached the transformer and failed in
+`custom_linear.py`:
+
+```
+RuntimeError: The size of tensor a (2560) must match the size of tensor b (320)
+```
+
+at `weight = weight * self.scale_weight`. This is the wrapper's quantized
+linear path applying the nvfp4 block scales with the wrong layout. The core
+`UNETLoader` loads this nvfp4 checkpoint natively; `WanVideoModelLoader` on
+this server version does not.
+
+The server's `WanVideoModelLoader` list contains only the nvfp4 Wan 2.1
+checkpoint, with no fp8/bf16 variant. The embedding-blend pipeline is therefore
+blocked on model-format compatibility, not on graph wiring.
+
+Options, in order of cleanliness:
+
+1. Add a Wan 2.1 fp8/bf16 checkpoint that the wrapper supports and use it for
+   this branch. This keeps the embedding blend and is the cleanest path.
+2. Update or patch `ComfyUI-WanVideoWrapper` for nvfp4 scaled-linear support.
+3. Fall back to the core pipeline (`UNETLoader` + `WanImageToVideo` +
+   `KSamplerAdvanced`):
+   - pixel-level blend (`ImageBlend` before `CLIPVisionEncode`) — approximate,
+     with ghosting risk;
+   - or per-anchor CLIP vision plus an identity LoRA / identity text prompt —
+     no embedding blend, but it works with the nvfp4 model and targets the same
+     identity/coherence problem from another angle.
+
+Quick experiment worth trying before changing architecture: set
+`WanVideoModelLoader.quantization` to `fp8_e4m3fn_scaled` and
+`base_precision` to `fp16`, then retry. It may force the loader down a
+quantized path that does not apply the nvfp4 block scales directly. This is a
+probe, not a guaranteed fix.
+
 ## Current commits
 
 | Commit | Change |
@@ -245,6 +282,11 @@ All are pushed on `feat/wan21_multi-clip-blend`.
 9. **Text token length.** `ConditioningDownsample (T5)` interpolates
    1024→512; it is not a pure truncation. If prompts lose detail, look for a
    truncation/slice node or a 512-token text encoder.
+10. **nvfp4 model compatibility.** The current blocker. The wrapper's
+    `WanVideoModelLoader` / `custom_linear` does not handle the nvfp4
+    `scale_weight` layout; the core `UNETLoader` does. A wrapper-compatible
+    fp8/bf16 checkpoint or an nvfp4-capable wrapper build is required to keep
+    the embedding blend.
 
 ## How to resume
 
@@ -272,7 +314,11 @@ All are pushed on `feat/wan21_multi-clip-blend`.
    - add `WanVideoVRAMManagement` (`offload_percent: 1.0`) to
      `WanVideoModelLoader.vram_management_args`;
    - as a last resort, raise `blocks_to_swap` to 32–36.
-6. If the flow runs, compare against the original-clip-vision baseline:
+6. If sampling fails in `custom_linear.py` with a `scale_weight` shape
+   mismatch, the nvfp4 checkpoint is not compatible with this wrapper build.
+   Choose one of the options in the nvfp4 blocker section before making more
+   graph changes.
+7. If the flow runs, compare against the original-clip-vision baseline:
    - identity similarity (face embedding / CLIP image similarity);
    - temporal consistency (optical-flow warp error, seam discontinuity);
    - prompt adherence per segment.
