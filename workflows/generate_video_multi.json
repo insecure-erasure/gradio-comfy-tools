@@ -123,7 +123,7 @@
         0
       ],
       "text_embeds": [
-        "4015",
+        "4030",
         0
       ],
       "steps": 4,
@@ -456,7 +456,7 @@
         0
       ],
       "text_embeds": [
-        "4016",
+        "4031",
         0
       ],
       "steps": 4,
@@ -693,7 +693,7 @@
         0
       ],
       "text_embeds": [
-        "4017",
+        "4032",
         0
       ],
       "steps": 4,
@@ -930,7 +930,7 @@
         0
       ],
       "text_embeds": [
-        "4018",
+        "4033",
         0
       ],
       "steps": 4,
@@ -1532,6 +1532,74 @@
     "_meta": {
       "title": "Set Block Swap",
       "cnr_id": "ComfyUI-WanVideoWrapper"
+    }
+  },
+  "4030": {
+    "inputs": {
+      "value": [
+        "4015",
+        0
+      ],
+      "model": [
+        "97",
+        0
+      ]
+    },
+    "class_type": "UnloadModel",
+    "_meta": {
+      "title": "S1 / unload text encoder",
+      "cnr_id": "ComfyUI-Unload-Model"
+    }
+  },
+  "4031": {
+    "inputs": {
+      "value": [
+        "4016",
+        0
+      ],
+      "model": [
+        "97",
+        0
+      ]
+    },
+    "class_type": "UnloadModel",
+    "_meta": {
+      "title": "S2 / unload text encoder",
+      "cnr_id": "ComfyUI-Unload-Model"
+    }
+  },
+  "4032": {
+    "inputs": {
+      "value": [
+        "4017",
+        0
+      ],
+      "model": [
+        "97",
+        0
+      ]
+    },
+    "class_type": "UnloadModel",
+    "_meta": {
+      "title": "S3 / unload text encoder",
+      "cnr_id": "ComfyUI-Unload-Model"
+    }
+  },
+  "4033": {
+    "inputs": {
+      "value": [
+        "4018",
+        0
+      ],
+      "model": [
+        "97",
+        0
+      ]
+    },
+    "class_type": "UnloadModel",
+    "_meta": {
+      "title": "S4 / unload text encoder",
+      "cnr_id": "ComfyUI-Unload-Model"
     }
   }
 }
