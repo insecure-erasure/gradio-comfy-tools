@@ -1339,11 +1339,11 @@
   "4010": {
     "inputs": {
       "positive": [
-        "6",
+        "4040",
         0
       ],
       "negative": [
-        "1006",
+        "4044",
         0
       ]
     },
@@ -1377,11 +1377,11 @@
   "4011": {
     "inputs": {
       "positive": [
-        "2001",
+        "4041",
         0
       ],
       "negative": [
-        "1006",
+        "4044",
         0
       ]
     },
@@ -1415,11 +1415,11 @@
   "4012": {
     "inputs": {
       "positive": [
-        "2002",
+        "4042",
         0
       ],
       "negative": [
-        "1006",
+        "4044",
         0
       ]
     },
@@ -1453,11 +1453,11 @@
   "4013": {
     "inputs": {
       "positive": [
-        "2003",
+        "4043",
         0
       ],
       "negative": [
-        "1006",
+        "4044",
         0
       ]
     },
@@ -1491,7 +1491,7 @@
   "4014": {
     "inputs": {
       "positive": [
-        "1006",
+        "4044",
         0
       ]
     },
@@ -1600,6 +1600,76 @@
     "_meta": {
       "title": "S4 / unload text encoder",
       "cnr_id": "ComfyUI-Unload-Model"
+    }
+  },
+  "4040": {
+    "inputs": {
+      "conditioning": [
+        "6",
+        0
+      ],
+      "token_limit": 512
+    },
+    "class_type": "ConditioningDownsample (T5)",
+    "_meta": {
+      "title": "P1 / downsample",
+      "cnr_id": "RES4LYF"
+    }
+  },
+  "4041": {
+    "inputs": {
+      "conditioning": [
+        "2001",
+        0
+      ],
+      "token_limit": 512
+    },
+    "class_type": "ConditioningDownsample (T5)",
+    "_meta": {
+      "title": "P2 / downsample",
+      "cnr_id": "RES4LYF"
+    }
+  },
+  "4042": {
+    "inputs": {
+      "conditioning": [
+        "2002",
+        0
+      ],
+      "token_limit": 512
+    },
+    "class_type": "ConditioningDownsample (T5)",
+    "_meta": {
+      "title": "P3 / downsample",
+      "cnr_id": "RES4LYF"
+    }
+  },
+  "4043": {
+    "inputs": {
+      "conditioning": [
+        "2003",
+        0
+      ],
+      "token_limit": 512
+    },
+    "class_type": "ConditioningDownsample (T5)",
+    "_meta": {
+      "title": "P4 / downsample",
+      "cnr_id": "RES4LYF"
+    }
+  },
+  "4044": {
+    "inputs": {
+      "conditioning": [
+        "1006",
+        0
+      ],
+      "token_limit": 512
+    },
+    "class_type": "ConditioningDownsample (T5)",
+    "_meta": {
+      "title": "negative / downsample",
+      "cnr_id": "RES4LYF"
     }
   }
 }

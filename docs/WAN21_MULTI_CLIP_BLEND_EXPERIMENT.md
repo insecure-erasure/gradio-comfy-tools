@@ -54,6 +54,7 @@ Current key nodes in `workflows/generate_video_multi.json`:
 | 4010–4013 | `WanVideoTextEmbedBridge` | Core `CONDITIONING` -> `WANVIDEOTEXTEMBEDS` for each segment |
 | 4014 | `WanVideoTextEmbedBridge` | Negative text embeds for NAG |
 | 4015–4018 | `WanVideoApplyNAG` | Applies NAG to the text embeds (11 / 0.25 / 2.5) |
+| 4040–4044 | `ConditioningDownsample (T5)` | Resizes umt5 conditioning from 1024 to 512 tokens |
 | 4030–4033 | `UnloadModel` | Unloads the CLIP text encoder before sampling |
 | 994 | `CLIPVisionLoader` | CLIP-H vision encoder |
 | 4004 | `WanVideoClipVisionEncode` | S1: original image only |
@@ -178,6 +179,25 @@ progress bar. The lazy `easy anythingIndexSwitch` is working: for a 5 s
 single-prompt run the log shows only one `Clip embeds shape`, so only S1 is
 executed.
 
+## Text-length mismatch (fixed)
+
+The core `CLIPLoaderGGUF` + `CLIPTextEncode` path produces 1024-token umt5
+embeddings, while the WanVideoWrapper transformer expects `text_len = 512`.
+The first sampling attempt after fixing the OOM failed with:
+
+```
+Trying to create tensor with negative dimension -512: [-512, 4096]
+```
+
+in `wanvideo/modules/model.py` (`self.text_len - u.size(0)`).
+
+Fix: four `ConditioningDownsample (T5)` nodes (4040–4043) for P1–P4 and one
+(4044) for the concatenated negative, all `token_limit: 512`, inserted
+between `CLIPTextEncode` and `WanVideoTextEmbedBridge`. The node comes from
+RES4LYF. It interpolates the token sequence (bicubic) rather than truncating;
+watch prompt-adherence quality. If it is too lossy, the alternatives are a
+truncation/slice node or the wrapper T5 path with a safetensors umt5 encoder.
+
 ## Current commits
 
 | Commit | Change |
@@ -222,6 +242,9 @@ All are pushed on `feat/wan21_multi-clip-blend`.
 8. **Documentation is stale.** `docs/BACKEND.md` still describes the core
    `KSampler`/`WanVideoNAG`/`ModelSamplingSD3` pipeline in places. Update only
    if this branch is kept.
+9. **Text token length.** `ConditioningDownsample (T5)` interpolates
+   1024→512; it is not a pure truncation. If prompts lose detail, look for a
+   truncation/slice node or a 512-token text encoder.
 
 ## How to resume
 
@@ -234,6 +257,7 @@ All are pushed on `feat/wan21_multi-clip-blend`.
 3. Inspect the workflow wiring:
    - 4020/4021: block swap 30 + set block swap;
    - 4030–4033: `UnloadModel` (CLIP 97) on the text path;
+   - 4040–4044: `ConditioningDownsample (T5)` at 512 tokens;
    - 4002/4003: 0.7/0.3 strengths;
    - 4004–4007: wrapper CLIP vision encodes;
    - 998/2061/2072/2083: wrapper I2V encodes;
