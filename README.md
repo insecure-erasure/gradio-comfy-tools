@@ -18,6 +18,12 @@ Web application with five image and video tools powered by ComfyUI:
   the `color-matcher` package; Crop uses the core `ImageCrop` node and Adjust
   uses `LayerColor: Brightness & Contrast` from **ComfyUI_LayerStyle**.
   `dev/check_env.py` validates all workflow nodes.
+- For the Wan 2.1 video flow, install the project custom node
+  `custom_nodes/wan_clip_bridge` into ComfyUI's `custom_nodes` directory
+  (symlink or copy) and restart ComfyUI. It bridges the
+  `WANVIDIMAGE_CLIPEMBEDS` from WanVideoWrapper's `WanVideoClipVisionEncode`
+  to the core `CLIP_VISION_OUTPUT` consumed by `WanImageToVideo`, and is
+  required by `generate_video_multi.json`.
 - Python 3.10+ to run the application.
 
 ## Getting started
@@ -47,7 +53,7 @@ Web application with five image and video tools powered by ComfyUI:
 - **Adjust**: press the adjust button over the image, move the brightness/contrast/saturation sliders (0% = neutral) and Apply. It is one ComfyUI node/one job; the result joins the gallery as `Adjusted`.
 - **Face swap**: set the **base image** (🖼️ or 🔗) and the **face image** (👨🏻), optionally add extra instructions, and press 🔄.
 - **Upscale**: set the source image and press 🔍.
-- **Generate a video**: set the source image, choose the duration (5/10/15/20 s), write one prompt per fragment, and press 🎬.
+- **Generate a video**: set the source image, choose the duration (5/10/15/20 s), write one prompt per fragment, and press 🎬. The fragments share a fixed CLIP-vision blend: S1 uses the original image, S2–S4 mix the previous frame with the original (70/30) to keep identity while following the chain.
 
 ### Source images (Edit, Face swap, Upscale, Video)
 

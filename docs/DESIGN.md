@@ -124,6 +124,7 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
 | `comfy_client.py` | ComfyUI REST client (implemented — see docs/PLAN.md A0) |
 | `tools/` | Per-tool modules — `_common.py`, `generate.py`, `edit.py`, `extend.py`, `crop.py`, `adjust.py`, `face_swap.py`, `upscale.py`, `video.py` |
 | `workflows/` | ComfyUI workflow JSON files: `smart_generate_image.json`, `edit_image.json`, `extend_image.json`, `crop_image.json`, `adjust_image.json`, `face_swap.json`, `seedvr2_upscale.json`, `generate_video_multi.json`, `generate_video_wan22.json` — see table below |
+| `custom_nodes/` | Project-linked ComfyUI custom nodes, each an independent git subrepo. `wan_clip_bridge/` (`WanClipEmbedsToCore`) bridges WanVideoWrapper `WANVIDIMAGE_CLIPEMBEDS` to the core `CLIP_VISION_OUTPUT` used by `WanImageToVideo` |
 | `dev/check_env.py` | Validates a live ComfyUI (nodes + models) against `workflows/` — `python3 dev/check_env.py [BASE_URL]` |
 | `dev/smoke_client.py` | A0 end-to-end smoke test — health/upload/queue/poll/URL |
 | `dev/run_generate.py` | A1 Generate CLI — `--family zimage|krea2|flux2 --prompt "..." [--ar] [--mp] [--steps] [--seed] [--loras]` |
@@ -147,6 +148,6 @@ The mockup evolved beyond the original DESIGN.md. The docs are already aligned w
 | `adjust_image.json` | Edit (Adjust) | `LayerColor: Brightness & Contrast` — one deterministic node for brightness/contrast/saturation |
 | `face_swap.json` | Face swap | flux-2-klein + head-swap LoRA + face extraction + ColorMatch |
 | `seedvr2_upscale.json` | Upscale | SeedVR2 |
-| `generate_video_multi.json` | Video | Wan 2.1 4-segment chained flow (1/2/3/4 fragments) |
+| `generate_video_multi.json` | Video | Wan 2.1 4-segment chained flow (1/2/3/4 fragments), with CLIP-vision embedding blend |
 | `generate_video_wan22.json` | Video | Wan 2.2 dual high/low path |
 

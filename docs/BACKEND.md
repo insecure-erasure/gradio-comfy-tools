@@ -708,6 +708,17 @@ nominal duration selects how many fragments are executed: **5 s → 1**, **10 s
 → 2**, **15 s → 3**, **20 s → 4**. The final output switch is lazy, so only
 the selected segments run. Wan 2.2 keeps the dual high/low workflow.
 
+The CLIP-vision conditioning is a fixed workflow feature, not a UI control.
+S1 uses the original image; S2–S4 blend the previous segment's last frame
+(anchor) with the original image through `WanVideoClipVisionEncode`
+(`strength_1 = 0.7`, `strength_2 = 0.3`, `combine_embeds = "sum"`). The
+project custom node `WanClipEmbedsToCore` converts the resulting
+`WANVIDIMAGE_CLIPEMBEDS` into the core `CLIP_VISION_OUTPUT` expected by
+`WanImageToVideo`, copying `clip_embeds` to `penultimate_hidden_states`.
+Only the CLIP-vision node from WanVideoWrapper is used; the diffusion model
+still loads through the core `UNETLoader` / `KSamplerAdvanced` path, so the
+nvfp4 checkpoint remains compatible.
+
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
 | Model dropdown (Wan 2.1 / 2.2) | `model_version` (wan21 / wan22) | workflow file selection |
@@ -720,14 +731,24 @@ the selected segments run. Wan 2.2 keeps the dual high/low workflow.
 | 🌱 Seed + 🎲 | `seed` (0…2^50; 🎲 → random en cliente) | single `Seed` node shared by all four KSamplers (wan22: `EasySeed`) |
 | Prompt fields | `prompts` (1/2/3/4 strings) | `P1` … `P4` |
 | Negative Prompt (extra) | `negative_prompt` | `Negative Prompt` (concatenated with `Default Wan negative prompt`) |
+| — (fixed in workflow) | — | `WanVideoClipVisionEncode` (S2–S4 anchor + original, 0.7/0.3) → `Wan Clip Embeds → Core CLIP Vision` → `S1 / I2V` … `S4 / I2V` |
 | Modal: Diffusion model (JSON) | `diffusion` (object wan21 / array wan22 with `path`) | `Load Diffusion Model`(s) per `path` (high/low) |
 | Modal: LoRA config (JSON) | `lora_config` (supports `path` high/low) | `Power Lora Loader (rgthree)` (filtered per path) |
 
 Other nodes: `CLIPLoader (GGUF)`, `WanVideoNAG` ("NAG HIGH"),
-`ModelSamplingSD3`, `SageAttention`, `VAE Decode`, `Frame Interpolate`,
-`RTX Video Super Resolution`, `CLIP Vision Encode`; output: `Output MP4`
-(VHS_VideoCombine). Wan 2.2 adds the dual high/low path (two
-`Load Diffusion Model`, two `KSampler`, model sampling shifts).
+`ModelSamplingSD3`, `SageAttention`, `WanVideoClipVisionEncode`
+(anchor + original blend), `Wan Clip Embeds → Core CLIP Vision` (project
+custom node), `VAE Decode`, `Frame Interpolate`, `RTX Video Super
+Resolution`; output: `Output MP4` (VHS_VideoCombine). Wan 2.2 adds the dual
+high/low path (two `Load Diffusion Model`, two `KSampler`, model sampling
+shifts).
+
+Wan 2.1 requires the project custom node `custom_nodes/wan_clip_bridge`
+(`WanClipEmbedsToCore`) installed in ComfyUI's `custom_nodes` directory and a
+ComfyUI restart. Without it the workflow reports a missing node; without
+WanVideoWrapper's `WanVideoClipVisionEncode` the CLIP-vision inputs cannot be
+produced. The blend weights are the workflow `PrimitiveFloat` nodes 4002/4003;
+they are not exposed in the UI or injected by the backend.
 
 **Model config**:
 - **Wan 2.1 multi**: `Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors`, euler / simple, steps 4 (default), cfg 1.0, shift 3, NAG 11 / 0.25 / 2.5, `umt5-xxl-encoder-Q6_K.gguf`, `wan_2.1_vae.safetensors`.

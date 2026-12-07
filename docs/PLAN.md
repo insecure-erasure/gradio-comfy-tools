@@ -211,6 +211,21 @@ steps, crossfade, through-black, one prompt per fragment and a single seed.
 | `Negative Prompt` | extra negative (default Wan negative untouched) |
 | `Frame Interpolate` | model `rife_v4.26` (already in the workflow) |
 
+### CLIP-vision blend (workflow-fixed)
+
+`S1 / I2V` … `S4 / I2V` take `clip_vision_output` from the project custom node
+`WanClipEmbedsToCore`, fed by `WanVideoClipVisionEncode`:
+
+- S1: original image only.
+- S2–S4: anchor (previous segment's last frame) + original image,
+  `strength_1 = 0.7`, `strength_2 = 0.3`, `combine_embeds = "sum"`.
+
+The bridge copies `clip_embeds` to `penultimate_hidden_states`, the field core
+Wan I2V consumes. The weights are workflow `PrimitiveFloat` nodes 4002/4003;
+they are not backend parameters. Install
+`custom_nodes/wan_clip_bridge` in ComfyUI before running this workflow, and
+keep WanVideoWrapper installed for `WanVideoClipVisionEncode`.
+
 ### Manual validation (A4) ✅
 Done: the simplified Wan 2.1 chain and Wan 2.2 frames100→101 steps5→6
 were validated live (MP4 confirmed). The new 1/2/3/4-fragment contract is
