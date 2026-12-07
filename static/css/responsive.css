@@ -88,6 +88,10 @@
       background: transparent;
       box-shadow: none;
     }
+    /* Compact bar: only P1. The full fragment list lives in the modal. */
+    .bottom-bar .prompt-input-wrap:not(.modal-mode) .video-extra-prompts {
+      display: none !important;
+    }
     /* Action chips inside the field (portrait bar): a compact pill row at
        the right of the textarea, ALWAYS horizontal (never stacked — Edit
        has two: 🩹 🖌️). The buttons keep their accent/neutral colors; the
@@ -199,6 +203,12 @@
       overflow: auto;
       font-size: 1rem;
       line-height: 1.5;
+    }
+    .prompt-modal-box .prompt-input-wrap.video-multi textarea {
+      padding: 10px 14px;
+    }
+    .prompt-modal-box .prompt-input-wrap.video-multi .video-extra-prompts textarea:last-child {
+      padding-bottom: 58px;
     }
     /* Clear button in the modal (top-right): deliberately DISCRETE — the
        same small dark circle the landscape prompt uses (.prompt-clear base

@@ -70,6 +70,9 @@ async function refinePrompt() {
   // while the SSE is arriving must not save the refined text under the
   // newly active tab (the stream still writes into `input`).
   const refineTab = currentTab;
+  // Wan 2.1 fragment fields (P2-P4) are not stored in promptsByTab; their
+  // value lives in the DOM and is persisted by savePersistedState().
+  const isExtraPrompt = !!(input && input.classList && input.classList.contains('prompt-extra-input'));
   const prompt = input ? input.value.trim() : '';
   if (!prompt) return showToast('Please write a prompt first');
   if (_refineController) return; // already refining
@@ -157,7 +160,7 @@ async function refinePrompt() {
     // original prompt in that case too.
     if (_refineController.signal.aborted) {
       if (input) input.value = original;
-      if (promptsByTab && refineTab && refineTab !== 'upscale') {
+      if (!isExtraPrompt && promptsByTab && refineTab && refineTab !== 'upscale') {
         promptsByTab[refineTab] = original;
       }
       if (resultUrlEl) resultUrlEl.textContent = '';
@@ -173,7 +176,7 @@ async function refinePrompt() {
     }
 
     // Keep the per-tab prompt store + localStorage in sync (promptsByTab).
-    if (promptsByTab && refineTab && refineTab !== 'upscale') {
+    if (!isExtraPrompt && promptsByTab && refineTab && refineTab !== 'upscale') {
       promptsByTab[refineTab] = refined;
     }
     savePersistedState();
@@ -183,7 +186,7 @@ async function refinePrompt() {
     if (e && e.name === 'AbortError') {
       // Cancelled: restore the original prompt (the streamed text is partial).
       if (input) input.value = original;
-      if (promptsByTab && refineTab && refineTab !== 'upscale') {
+      if (!isExtraPrompt && promptsByTab && refineTab && refineTab !== 'upscale') {
         promptsByTab[refineTab] = original;
       }
       const r = document.getElementById('resultUrl');

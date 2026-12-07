@@ -81,6 +81,14 @@ document.querySelectorAll('.prompt-input').forEach(t => {
   });
 });
 
+// Wan 2.1 extra fragment prompts (P2-P4) are persisted as regular fields.
+document.querySelectorAll('.prompt-extra-input').forEach(t => {
+  t.addEventListener('input', () => {
+    if (currentTab === 'video') updateActionButtons();
+    savePersistedState();
+  });
+});
+
 // Persist per-tab parameter fields whenever they change
 Object.values(PERSIST_FIELDS).flat().forEach(id => {
   const el = document.getElementById(id);

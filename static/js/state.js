@@ -111,7 +111,34 @@ let promptsByTab = {
 
 // The textarea of the ACTIVE tab (the only visible one). Falls back to any
 // .prompt-input when currentTab has none (defensive).
+// Last focused prompt field (main or Wan 2.1 fragment). The 🪄/✕ overlay
+// buttons steal focus when clicked, so activePromptInput() cannot rely only
+// on document.activeElement.
+let lastPromptInput = null;
+if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t && t.classList && (t.classList.contains('prompt-input') || t.classList.contains('prompt-extra-input'))) {
+      lastPromptInput = t;
+    }
+  });
+}
+
 function activePromptInput() {
+  // Wan 2.1 splits the video prompt into P1-P4. Refine/clear act on the
+  // focused fragment field (or the last one focused before clicking the
+  // overlay button); otherwise the main P1 field is active.
+  if (currentTab === 'video') {
+    const focused = document.activeElement;
+    if (focused && focused.classList && focused.classList.contains('prompt-extra-input')) {
+      return focused;
+    }
+    if (lastPromptInput && lastPromptInput.classList &&
+        lastPromptInput.classList.contains('prompt-extra-input') &&
+        !lastPromptInput.hidden) {
+      return lastPromptInput;
+    }
+  }
   const id = { generate: 'promptInputGenerate', edit: 'promptInputEdit', video: 'promptInputVideo', face_swap: 'promptInputFaceSwap' }[currentTab];
   const el = id ? document.getElementById(id) : null;
   return el || document.querySelector('.prompt-input.active') || document.querySelector('.prompt-input');

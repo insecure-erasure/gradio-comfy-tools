@@ -77,7 +77,7 @@ function videoFields() {
   return [
     { label: 'Diffusion model', type: 'select', path: 'main', key: 'diffusion' },
     { label: 'LoRA config', type: 'lora', path: 'main' },
-    { label: 'Negative prompt', type: 'textarea', key: 'negative' },
+    { label: 'Negative prompt (extra)', type: 'textarea', key: 'negative' },
   ];
 }
 

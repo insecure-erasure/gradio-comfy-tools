@@ -130,6 +130,10 @@ function switchTab(name) {
   // Per-tab parameter chips overlaid on the prompt field (Generate: 📏 dims
   // + 👣 steps/seed — the other tabs keep their params-pane controls for now)
   renderPromptChips();
+  // Keep the Wan 2.1 multi-prompt layout scoped to the Video tab: switching
+  // away must hide the extra fragment fields and restore the single prompt
+  // wrap used by the other tools.
+  if (typeof syncVideoPromptFields === 'function') syncVideoPromptFields();
   // The modal's action buttons (🩹 restore show/hide, per-tab ✨ glyph) must
   // follow the new tab even when the modal is already open (openPromptModal
   // early-returns in that case).
@@ -197,7 +201,7 @@ function renderToolbar(tab) {
       <button class="btn-reset btn-trash" onclick="trashCurrentTab()" title="Clear gallery">🗑️</button>`;
   } else if (tab === 'video') {
     html += `<div class="toolbar-model"><label>Model</label>
-      <select id="videoModelVersion" onchange="toolbarValues.vidVersion = this.value; savePersistedState()">
+      <select id="videoModelVersion" onchange="onVideoVersionChange()">
         <option value="wan21" data-key="wan21">Wan 2.1</option>
         <option value="wan22" data-key="wan22">Wan 2.2</option>
       </select></div>
@@ -437,7 +441,16 @@ function promptModalGenerate() {
   const input = activePromptInput();
   const prompt = (input && input.value || '').trim();
   const needsPrompt = currentTab === 'generate' || currentTab === 'edit' || currentTab === 'video';
-  if (needsPrompt && !prompt) return showToast('Please write a prompt first');
+  if (needsPrompt) {
+    if (currentTab === 'video' && typeof videoRequiredPromptInputs === 'function') {
+      const missing = videoRequiredPromptInputs().findIndex(el => !(el.value || '').trim());
+      if (missing >= 0) {
+        return showToast(`Please write a prompt for fragment ${missing + 1}`);
+      }
+    } else if (!prompt) {
+      return showToast('Please write a prompt first');
+    }
+  }
   closePromptModal();
   switch (currentTab) {
     case 'generate': generateImage(); break;
@@ -551,7 +564,7 @@ const CHIP_CONFIGS = {
     { kind: 'stepseed', icon: '', title: 'CFG, steps, seed and color match' },
   ],
   video: [
-    { kind: 'frames', icon: '🎞️', title: 'Frames (4n+1, 81–161)' },
+    { kind: 'frames', icon: '🎞️', title: 'Duration, frames, crossfade and transition' },
     { kind: 'stepseed', icon: '👣', title: 'Steps and seed' },
   ],
   // Upscale has NO prompt textarea → no chip overlay; its seed control
@@ -569,7 +582,7 @@ const CHIP_LABEL_IDS = {
 };
 const CHIP_KIND_INFO = {
   dims: { title: 'Dimensions' },
-  frames: { title: 'Frames' },
+  frames: { title: 'Frames & transition' },
   stepseed: { title: 'Steps & seed' },
   extend: { title: 'Extend image' },
 };
@@ -656,6 +669,9 @@ function renderPromptChips() {
   const cfg = CHIP_CONFIGS[currentTab] || [];
   if (target.dataset.rendered === currentTab && target.children.length) {
     updatePromptChips();
+    if (currentTab === 'video' && typeof syncVideoPromptFields === 'function') {
+      syncVideoPromptFields();
+    }
     return;
   }
   target.dataset.rendered = currentTab;
@@ -668,6 +684,10 @@ function renderPromptChips() {
   // is inert for Qwen Image 2.1).
   if (typeof applyEditFamilyControls === 'function') applyEditFamilyControls();
   updatePromptChips();
+  // Video: show/hide the fragment prompt fields for the active duration.
+  if (currentTab === 'video' && typeof syncVideoPromptFields === 'function') {
+    syncVideoPromptFields();
+  }
 }
 
 // Compact color-match strength for the chip: ALWAYS shown (including 0) so
@@ -687,11 +707,17 @@ function updatePromptChips() {
     const ar = document.getElementById('genAspectRatio');
     dimsLabel.textContent = (ar && ar.value) ? ar.value : '—';
   }
-  // 🎞️ Frames (video)
+  // 🎞️ Frames (video). Wan 2.1 shows `frames·duration` (e.g. 81·10s);
+  // Wan 2.2 keeps the plain frame count.
   const framesLabel = document.getElementById('chipFramesLabel');
   if (framesLabel) {
     const f = document.getElementById('videoFrames');
-    framesLabel.textContent = (f && f.value) ? f.value : '—';
+    if (currentTab === 'video' && toolbarValues.vidVersion === 'wan21') {
+      const d = document.getElementById('videoDuration');
+      framesLabel.textContent = `${(f && f.value) || '81'}·${(d && d.value) || '5'}s`;
+    } else {
+      framesLabel.textContent = (f && f.value) ? f.value : '—';
+    }
   }
   // ⛶ Extend (edit): totals of the horizontal and vertical padding. Once any
   // edge is set, the square-corners icon disappears and only the non-zero

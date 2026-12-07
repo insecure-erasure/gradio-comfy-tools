@@ -755,6 +755,21 @@
   .prompt-input-wrap textarea.prompt-input { display: none; }
   .prompt-input-wrap textarea.prompt-input.active { display: block; flex: 1; }
 
+  /* Wan 2.1 multi: the main video textarea is P1; these are P2-P4. The
+     wrapper is hidden unless the selected duration needs more fragments. */
+  .video-extra-prompts {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    flex: 1;
+    min-height: 0;
+  }
+  .video-extra-prompts.show { display: flex; }
+  .video-extra-prompts textarea { flex: 1; min-height: 44px; }
+  .video-extra-prompts textarea[hidden] { display: none; }
+  /* Stack P1 + the extra fragment fields vertically when there are 2+. */
+  .prompt-input-wrap.video-multi { flex-direction: column; gap: 6px; }
+
   /* Small ✕ clear button, overlaid top-right of the prompt (both modes) */
   .prompt-clear {
     position: absolute;
@@ -1254,6 +1269,14 @@
       width: 100%;
       min-height: 64px;
       padding: 8px 14px 56px;      /* room for the chip rows (params + actions) */
+    }
+    /* Multiple fragment fields: only the last one needs the chip padding. */
+    .params-pane .prompt-input-wrap.video-multi textarea {
+      min-height: 44px;
+      padding: 8px 14px;
+    }
+    .params-pane .prompt-input-wrap.video-multi .video-extra-prompts textarea:last-child {
+      padding-bottom: 56px;
     }
     .params-pane .btn-col {
       position: absolute;          /* chips: bottom-right of the textarea */

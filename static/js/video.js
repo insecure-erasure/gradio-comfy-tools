@@ -1,11 +1,113 @@
 // ── Video tab 🎬 ──────────────────────────
 // POST /api/video -> real <video> player from /media proxy.
+//
+// Wan 2.1 is a chained flow: the selected duration (5/10/15/20 s) maps to
+// 1/2/3/4 fragments and therefore to 1/2/3/4 prompt fields. Frames per
+// fragment, steps, crossfade and through-black are sent to the backend,
+// which injects them into the simplified 4-segment workflow.
+
+const VIDEO_DURATION_PROMPTS = { 5: 1, 10: 2, 15: 3, 20: 4 };
+
+function videoIsMulti() {
+  const sel = document.getElementById('videoModelVersion');
+  return (sel ? sel.value : toolbarValues.vidVersion) === 'wan21';
+}
+
+function videoDurationValue() {
+  const el = document.getElementById('videoDuration');
+  const v = parseInt(el && el.value, 10);
+  return VIDEO_DURATION_PROMPTS[v] ? v : 5;
+}
+
+function videoPromptCount() {
+  return videoIsMulti() ? VIDEO_DURATION_PROMPTS[videoDurationValue()] : 1;
+}
+
+// P1-P4 textareas (P1 is the shared per-tab prompt field).
+function videoPromptInputs() {
+  return ['promptInputVideo', 'promptInputVideo2', 'promptInputVideo3', 'promptInputVideo4']
+    .map(id => document.getElementById(id))
+    .filter(Boolean);
+}
+
+// The fields the current duration actually needs. Used by the action-button
+// validation and by generateVideo().
+function videoRequiredPromptInputs() {
+  return videoPromptInputs().slice(0, videoPromptCount());
+}
+
+// Show/hide the extra fragment prompts and the Wan 2.1-only controls.
+function syncVideoPromptFields() {
+  const isMulti = videoIsMulti();
+  const count = videoPromptCount();
+  const wrap = document.querySelector('.prompt-input-wrap');
+  // The stacked layout only applies while the Video tab owns the prompt
+  // wrap; on other tabs the same wrap holds their single prompt field.
+  if (wrap) wrap.classList.toggle('video-multi', currentTab === 'video' && isMulti && count > 1);
+
+  const isVideoTab = currentTab === 'video';
+  const extra = document.getElementById('videoExtraPrompts');
+  if (extra) {
+    const show = isVideoTab && isMulti && count > 1;
+    extra.hidden = !show;
+    extra.classList.toggle('show', show);
+    // Equal-height fragment fields: P1 keeps flex 1, the extra wrapper gets
+    // one flex unit per extra field (2 fragments -> 1, 4 -> 3).
+    extra.style.flex = String(Math.max(1, count - 1));
+  }
+  ['promptInputVideo2', 'promptInputVideo3', 'promptInputVideo4'].forEach((id, idx) => {
+    const el = document.getElementById(id);
+    if (el) el.hidden = !isVideoTab || !isMulti || (idx + 2) > count;
+  });
+
+  const p1 = document.getElementById('promptInputVideo');
+  if (p1) {
+    p1.placeholder = isMulti
+      ? 'Fragment 1 — describe the motion...'
+      : 'Describe the motion and action (e.g., "a cat walking slowly through a field of flowers, gentle breeze")...';
+  }
+
+  const durationRow = document.getElementById('videoDurationRow');
+  const crossfadeRow = document.getElementById('videoCrossfadeRow');
+  const throughRow = document.getElementById('videoThroughBlackRow');
+  if (durationRow) durationRow.hidden = !isMulti;
+  if (crossfadeRow) crossfadeRow.hidden = !isMulti;
+  if (throughRow) throughRow.hidden = !isMulti;
+
+  const framesLabel = document.getElementById('videoFramesLabel');
+  if (framesLabel) {
+    framesLabel.title = isMulti
+      ? 'Frames per fragment (4n+1, 81–161)'
+      : 'Frames (4n+1, 81–161)';
+  }
+
+  updateActionButtons();
+  updatePromptChips();
+}
+
+function onVideoDurationChange() {
+  syncVideoPromptFields();
+  savePersistedState();
+}
+
+function onVideoVersionChange() {
+  const sel = document.getElementById('videoModelVersion');
+  toolbarValues.vidVersion = sel ? sel.value : 'wan21';
+  if (typeof closeChipPopover === 'function') closeChipPopover();
+  // Force renderPromptChips() to rebuild the chips for the new version.
+  const box = document.getElementById('promptChips');
+  if (box) { box.dataset.rendered = ''; box.innerHTML = ''; }
+  renderPromptChips();
+  syncVideoPromptFields();
+  savePersistedState();
+}
 
 function generateVideo() {
   const src = getSourceUrl('video');
   if (!src) return showToast('No source image — paste a URL or use 🔗/📁');
   rememberSourceHistory('video', src);
   const mv = document.getElementById('videoModelVersion')?.value || 'wan21';
+  const isMulti = mv === 'wan21';
   const frames = parseInt(document.getElementById('videoFrames')?.value) || 81;
   const steps = parseInt(document.getElementById('videoSteps')?.value) || 4;
   const seedEl = document.getElementById('videoSeed');
@@ -20,7 +122,15 @@ function generateVideo() {
     return showToast(err.message);
   }
   setSeedValue('video', seed);
-  const prompt = activePromptInput()?.value || '';
+
+  // P1-P4. Wan 2.1 requires one non-empty prompt per fragment; Wan 2.2
+  // keeps the single prompt.
+  const prompts = (isMulti ? videoRequiredPromptInputs() : [document.getElementById('promptInputVideo')])
+    .map(el => (el && el.value || '').trim());
+  const missing = prompts.findIndex(p => !p);
+  if (missing >= 0) return showToast(`Please write a prompt for fragment ${missing + 1}`);
+  const prompt = prompts[0] || '';
+
   // Advanced modal (⚙️): negative prompt, diffusion model override + LoRA config.
   // Video stores per-version config (wan21/wan22) — read the active one.
   const adv = (window.advancedValues && window.advancedValues.video) || {};
@@ -40,7 +150,23 @@ function generateVideo() {
     ]);
   }
 
-  if (!prompt.trim()) return showToast('Please write a prompt first');
+  const payload = {
+    image: src,
+    model_version: mv,
+    prompt,
+    negative_prompt: negative,
+    frames,
+    steps,
+    seed,
+    lora_config: loraConfig,
+    diffusion,
+  };
+  if (isMulti) {
+    payload.prompts = prompts;
+    payload.duration = videoDurationValue();
+    payload.crossfade = parseInt(document.getElementById('videoCrossfade')?.value) || 6;
+    payload.seam_mode = document.getElementById('videoThroughBlack')?.checked ? 'black' : 'dissolve';
+  }
 
   const pane = document.getElementById('videoOutputPane');
   const spinner = document.getElementById('videoSpinner');
@@ -93,10 +219,9 @@ function generateVideo() {
   // Let the focus-recovery machinery complete a lost job's result.
   registerRecoverHandler(finalizeVideo);
 
-  api('/api/video', {
-    image: src, model_version: mv, prompt, negative_prompt: negative,
-    frames, steps, seed, lora_config: loraConfig, diffusion,
-  }, 1800000 /* 30 min: Wan jobs routinely outlive the default 5min abort */).then(res => {
+  // Wan 2.1 chained videos can run much longer than the old single clip.
+  const timeoutMs = isMulti ? 3600000 : 1800000;
+  api('/api/video', payload, timeoutMs).then(res => {
     finalizeVideo(res);
   }).catch(err => {
     const isAbort = err && err.name === 'AbortError';
@@ -169,6 +294,19 @@ function onVideoStepsInput() {
   if (v > 10) input.value = 10;
   updatePromptChips();
 }
+function stepVideoCrossfade(d) {
+  const input = document.getElementById('videoCrossfade');
+  const val = Math.min(16, Math.max(1, (parseInt(input.value, 10) || 6) + d));
+  input.value = val;
+  savePersistedState();
+}
+function onVideoCrossfadeInput() {
+  const input = document.getElementById('videoCrossfade');
+  const v = parseInt(input.value, 10);
+  if (isNaN(v) || v < 1) input.value = 1;
+  if (v > 16) input.value = 16;
+  savePersistedState();
+}
 function stepVideoSeed(d) {
   const input = document.getElementById('videoSeed');
   setSeedValue('video', stepSeedInput(input.value, d, SEED_MAX.video));
@@ -192,11 +330,22 @@ function resetVideo() {
   cancelIfRunning();
   const mv = document.getElementById('videoModelVersion');
   if (mv) mv.selectedIndex = 0; // Wan 2.1
+  toolbarValues.vidVersion = 'wan21';
+  document.getElementById('videoDuration').value = '5';
   document.getElementById('videoFrames').value = '81';
   document.getElementById('videoSteps').value = '4';
+  document.getElementById('videoCrossfade').value = '6';
+  document.getElementById('videoThroughBlack').checked = false;
   setSeedValue('video', '0');
   document.getElementById('videoSeedRandom').checked = true;
   document.getElementById('videoSeed').disabled = true;
+  // Clear P1-P4 (P1 also lives in promptsByTab).
+  document.getElementById('promptInputVideo').value = '';
+  ['promptInputVideo2', 'promptInputVideo3', 'promptInputVideo4'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  if (promptsByTab) promptsByTab.video = '';
   // Clear the active version's advanced-modal config (negative, loras, model)
   if (window.advancedValues && window.advancedValues.video) {
     const version = mv ? mv.value : 'wan21';
@@ -208,6 +357,11 @@ function resetVideo() {
   }
   clearPane('videoOutputPane');
   syncResultUrl('video', null); // no image shown — no URL hint
-  updatePromptChips();
+  // Force the chips to rebuild for Wan 2.1 and re-sync the prompt fields.
+  const box = document.getElementById('promptChips');
+  if (box) { box.dataset.rendered = ''; box.innerHTML = ''; }
+  renderPromptChips();
+  syncVideoPromptFields();
+  savePersistedState();
   showToast('Video parameters reset');
 }

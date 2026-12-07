@@ -14,7 +14,7 @@ const PERSIST_FIELDS = {
   edit: ['editSteps', 'editSeed', 'editSeedRandom', 'editColorMatch', 'editPadTop', 'editPadBottom', 'editPadLeft', 'editPadRight', 'editFeather'],
   face_swap: ['fsSteps', 'fsCfg', 'fsSeed', 'fsSeedRandom', 'fsColorMatch'],
   upscale: ['upscaleSeed', 'upscaleSeedRandom'],
-  video: ['videoFrames', 'videoSteps', 'videoSeed', 'videoSeedRandom'],
+  video: ['videoDuration', 'videoFrames', 'videoSteps', 'videoCrossfade', 'videoThroughBlack', 'videoSeed', 'videoSeedRandom', 'promptInputVideo2', 'promptInputVideo3', 'promptInputVideo4'],
 };
 
 function loadPersistedState() {
@@ -315,6 +315,9 @@ function applyPersistedParams() {
   // The restored values may differ from the family auto-steps/resolution —
   // refresh the prompt chip labels (defined in tabs.js, loaded before).
   if (typeof updatePromptChips === 'function') updatePromptChips();
+  // Restored duration/frames may change how many Wan 2.1 fragment prompt
+  // fields are visible.
+  if (typeof syncVideoPromptFields === 'function') syncVideoPromptFields();
 }
 
 // currentTheme is managed here (settings.js reads it) — default 'dark'.

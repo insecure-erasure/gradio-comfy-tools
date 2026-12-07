@@ -163,9 +163,16 @@ function copyText(text) {
 function clearPrompt() {
   const input = activePromptInput();
   if (input) input.value = '';
-  if (promptsByTab && currentTab) promptsByTab[currentTab] = '';
+  // The main field per tab mirrors promptsByTab; the extra Wan 2.1 fragment
+  // fields live in PERSIST_FIELDS and are saved from the DOM.
+  if (input && input.id === 'promptInputVideo') {
+    if (promptsByTab) promptsByTab.video = '';
+  } else if (currentTab !== 'video' && promptsByTab && currentTab) {
+    promptsByTab[currentTab] = '';
+  }
+  if (typeof savePersistedState === 'function') savePersistedState();
   updateActionButtons();
-  input.focus();
+  if (input) input.focus();
 }
 
 // Disable/enable the action buttons that require a prompt. Tabs/buttons
@@ -175,11 +182,17 @@ function clearPrompt() {
 // instead, so this returns early (see setGeneratingUi).
 function updateActionButtons() {
   if (genLockActive) return; // generation lock holds all buttons disabled
-  const prompt = (activePromptInput()?.value || '').trim();
   const btnCol = document.getElementById('btnCol');
   if (!btnCol) return;
   if (currentTab === 'upscale' || currentTab === 'face_swap') return; // prompt never required
-  const hasText = prompt.length > 0;
+  let hasText;
+  if (currentTab === 'video' && typeof videoRequiredPromptInputs === 'function') {
+    // Wan 2.1 needs one non-empty prompt per fragment; Wan 2.2 needs P1.
+    const inputs = videoRequiredPromptInputs();
+    hasText = inputs.length > 0 && inputs.every(el => (el.value || '').trim().length > 0);
+  } else {
+    hasText = ((activePromptInput()?.value || '').trim().length > 0);
+  }
   btnCol.querySelectorAll('.btn-generate[data-requires-prompt]').forEach(btn => {
     btn.disabled = !hasText;
   });
@@ -231,7 +244,7 @@ const _genStopOrig = new WeakMap();
 // attribute and .generating/.refining class until a reload. Touching every
 // .prompt-input makes the lock state independent from the active tab.
 function setPromptInputsLocked(on, className) {
-  document.querySelectorAll('.prompt-input').forEach(input => {
+  document.querySelectorAll('.prompt-input, .prompt-extra-input').forEach(input => {
     input.disabled = !!on || input.hasAttribute('data-always-disabled');
     if (className) input.classList.toggle(className, !!on);
   });

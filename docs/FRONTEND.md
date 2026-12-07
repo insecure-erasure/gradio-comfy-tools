@@ -521,11 +521,17 @@ empty and the prompt fills it; see also deviation 14):
   bails when one is present; `paneHasContent` ignores the empty player so
   persisted videos still restore).
 - **Toolbar**: Model dropdown (Wan 2.1 default, Wan 2.2) + ⚙️ + ↺.
-- **Params**: two chips over the prompt textarea — **🎞️ Frames** (shows
-  the frame count, popover with the 81–161 stepper, step 4, 4n+1 snap) and
-  **👣 Steps & seed** (same label rules as Generate; popover with the
-  `👣 Steps` stepper 4–10 default 4 and the `🌱 Seed` stepper + `🎲`).
-- **Negative prompt**: in the advanced modal (not the params pane).
+- **Params (Wan 2.1)**: the prompt field splits into **1/2/3/4 fragment
+  textareas** according to the selected duration (5/10/15/20 s → 1/2/3/4).
+  Two chips over the prompt:
+  - **🎞️** shows `frames·duration` (e.g. `81·10s`). Its popover contains
+    `⏳ Duration` (5/10/15/20 s), `🎞️ Frames / fragment` (81–161, 4n+1),
+    `🔀 Crossfade` (1–16 frames, default 6) and `🌑 Through black`.
+  - **👣 Steps & seed**: `👣 Steps` 4–10 default 4 and `🌱 Seed` + `🎲`.
+- **Params (Wan 2.2)**: one prompt textarea; **🎞️ Frames** (81–161, 4n+1)
+  and **👣 Steps & seed** as before.
+- **Negative prompt**: in the advanced modal (not the params pane); for Wan
+  2.1 it is an **extra** negative concatenated with the built-in Wan negative.
 
 ## 4. Behaviors
 
@@ -723,7 +729,7 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
 | Generate | **`Model`** (the family's checkpoints, dropdown fed by `/api/diffusion-models?family=...`) · **`Text encoder`** (MOSS Image only: Qwen 3.5 9B / Qwen 3.5 4B, from the same family payload; the 4B encoder is the default) · LoRA editor · `Increase randomness` (checkbox, rendered for every family in `VARIABILITY_FAMILIES`: Z-Image Turbo, Krea 2, FLUX.2 and Qwen Image 2.1 — never for MOSS) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
 | Edit | **`Model`** (same family-scoped list as Generate) · LoRA editor |
 | Upscale | *(none)* |
-| Video (wan21) | `Diffusion model` (dropdown) · LoRA editor · `Negative prompt` (bottom) |
+| Video (wan21) | `Diffusion model` (dropdown) · LoRA editor · `Negative prompt (extra)` (bottom) |
 | Video (wan22) | `Diffusion model HIGH/LOW` (2 dropdowns) · LoRA editor HIGH/LOW (2) · `Negative prompt` (bottom, single) |
 
 - **LoRA editor** (`modal.js`): inline rows of (LoRA name dropdown +

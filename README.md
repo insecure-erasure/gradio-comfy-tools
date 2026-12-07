@@ -8,7 +8,7 @@ Web application with five image and video tools powered by ComfyUI:
 | ✏️ Edit | Image editing | Modifies an existing image (background, style…). The 🩹 Restore mode recovers damaged or low-quality images. The 🧩 Extend mode adds canvas on any side (outpainting). The Crop action trims the image from the output pane, and Adjust changes brightness, contrast and saturation. |
 | 👨🏻 Face swap | Face swap | Swaps the face of a base image (Picture 1) with the face taken from a second image (Picture 2). |
 | 🔍 Upscale | Quality enhancement | Doubles the resolution of an image (SeedVR2). |
-| 🎬 Video | Video generation | Turns an image into an animated video (Wan 2.1 / Wan 2.2). |
+| 🎬 Video | Video generation | Turns an image into an animated video (Wan 2.1 chained sequences / Wan 2.2). |
 
 ## Requirements
 
@@ -47,7 +47,7 @@ Web application with five image and video tools powered by ComfyUI:
 - **Adjust**: press the adjust button over the image, move the brightness/contrast/saturation sliders (0% = neutral) and Apply. It is one ComfyUI node/one job; the result joins the gallery as `Adjusted`.
 - **Face swap**: set the **base image** (🖼️ or 🔗) and the **face image** (👨🏻), optionally add extra instructions, and press 🔄.
 - **Upscale**: set the source image and press 🔍.
-- **Generate a video**: set the source image, describe the motion, and press 🎬.
+- **Generate a video**: set the source image, choose the duration (5/10/15/20 s), write one prompt per fragment, and press 🎬.
 
 ### Source images (Edit, Face swap, Upscale, Video)
 
@@ -87,7 +87,7 @@ least one edge > 0) forces 0.5; Face swap defaults to 0.
 - **☰** (top-left): light/dark theme, ComfyUI connection settings (server
   URL and results URL) and the prompt-refiner settings (Refiner URL,
   **model selector** and system prompt for the 🪄 button).
-- **⚙️** (per tab): advanced options — model, LoRAs, video negative prompt.
+- **⚙️** (per tab): advanced options — model, LoRAs, video negative prompt (extra, concatenated with the built-in Wan negative).
   In **Generate**, the MOSS Image family adds a **Text encoder** dropdown
   (Qwen 3.5 4B + adapter — default — or Qwen 3.5 9B), and
   `Increase randomness` (Z-Image Turbo, Krea 2, FLUX.2, Qwen Image 2.1 and

@@ -171,36 +171,50 @@ SeedVR2 rejects larger seeds (fixed in `tools/_common.py`).
 
 ---
 
-## A4. Video tab 🎬 — `generate_video.json` / `generate_video_wan22.json`
+## A4. Video tab 🎬 — `generate_video_multi.json` / `generate_video_wan22.json`
 
 ### Goal
-`tools/video.py`: image → video with Wan 2.1 (single path) or Wan 2.2 (dual
-high/low path), 4n+1 frames, steps, seed, prompt and negative.
+`tools/video.py`: image → video with Wan 2.1 (single 4-segment chain) or
+Wan 2.2 (dual high/low path). Wan 2.1 exposes duration, frames per fragment,
+steps, crossfade, through-black, one prompt per fragment and a single seed.
 
 ### Input contract
 | Parameter | Type / default | Rules |
 |---|---|---|
 | `image` | str (filename or URL) | auto-detection same as Edit |
 | `model_version` | `"wan21"` / `"wan22"` | selects workflow + video `VIDEO_MODEL_CONFIGS` |
-| `prompt` | str | — |
-| `negative_prompt` | str, default "" | empty → workflow default |
-| `frames` | int, default 81 | snap to nearest 4n+1: `snapped=((n-1)//4)*4+1; +=4 if n-snapped>2`; clamp [81,161] |
-| `steps` | int, default 4 | 4–10; wan22: odd → even (rounded up) |
-| `seed` | int, default -1 | -1 = random |
+| `prompt` | str | Wan 2.2 prompt; Wan 2.1 P1 (kept for compatibility) |
+| `prompts` | list[str] | Wan 2.1: 1/2/3/4 prompts for 5/10/15/20 s |
+| `duration` | int, default 5 | 5/10/15/20 → 1/2/3/4 fragments |
+| `frames` | int, default 81 | frames per fragment; snap 4n+1, clamp [81,161] |
+| `steps` | int, default 4 | 4–10; applied to every KSampler; wan22 odd → even |
+| `crossfade` | int, default 6 | 1–16 and < frames; injected into every CrossFadeImages + black pad |
+| `seam_mode` | `"dissolve"` / `"black"` | through-black boolean |
+| `negative_prompt` | str, default "" | extra, concatenated with the Wan default |
+| `seed` | int, default -1 | -1 = random; ONE seed node for all Wan 2.1 KSamplers |
 
 ### Injections
 | Node | What is written |
 |---|---|
 | `Load Image (URL/Path)` | `source` + `url` / `image` |
-| `Load Diffusion Model` (×2 in wan22) | `unet_name` high/low per family |
-| `WanImageToVideo` | `length` (frames), `start_image` (connected to Load Image) |
-| `KSamplerAdvanced` / `KSampler` | `steps`, `seed` (wan22: dual high/low path) |
-| `CLIP Text Encode (Prompt)` / `(Negative)` | prompt / negative |
+| `duration index` | `value` 0/1/2/3 (final output switch selects S1/S2/S3/S4) |
+| `P1` … `P4` | one prompt per fragment |
+| `S1 / I2V` … `S4 / I2V` | `length` = frames |
+| `S1 anchor for S2` … | `batch_index = frames-1`, `length = 1` |
+| `S2 tail` … `S4 tail` | `batch_index = 0`, `length = frames` |
+| `S1 / sampler` … `S4 / sampler` | `steps` (and sampler/scheduler/cfg) |
+| `Seed` | one seed shared by all four KSamplers |
+| every `CrossFadeImages` | `transition_start_index = -crossfade`, `transitioning_frames = crossfade` |
+| `black pad` | `batch_size = crossfade` |
+| `seam mode (dip to black)` | boolean |
+| `Load Diffusion Model` / `Power Lora Loader` | model override / LoRAs |
+| `Negative Prompt` | extra negative (default Wan negative untouched) |
 | `Frame Interpolate` | model `rife_v4.26` (already in the workflow) |
 
 ### Manual validation (A4) ✅
-Done: wan21 81f/steps4 (apple rotate, 24MB mp4), wan22 frames100→101
-steps5→6 (26MB mp4) — both 200 video/mp4, both videos confirmed.
+Done: the simplified Wan 2.1 chain and Wan 2.2 frames100→101 steps5→6
+were validated live (MP4 confirmed). The new 1/2/3/4-fragment contract is
+covered by the unit tests; a live 5/10/15/20 run remains recommended.
 
 ---
 

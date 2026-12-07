@@ -1060,21 +1060,32 @@ def api_video(body: dict) -> dict:
     try:
         global _pending_tool, _pending_prompt
         _pending_tool = "video"
-        _pending_prompt = str(body.get("prompt", ""))
+        prompts_raw = body.get("prompts")
+        prompts = None
+        if isinstance(prompts_raw, list):
+            prompts = [str(p) for p in prompts_raw]
+        prompt = str(body.get("prompt", ""))
+        if prompts:
+            prompt = prompts[0]
+        _pending_prompt = prompt
         seed = _resolve_request_seed(body, "video")
         url = generate_video(
             s,
             image=str(body.get("image", "")),
             model_version=str(body.get("model_version", "wan21")),
-            prompt=str(body.get("prompt", "")),
+            prompt=prompt,
+            prompts=prompts,
             negative_prompt=str(body.get("negative_prompt", "")),
             frames=int(body.get("frames", 81)),
             steps=int(body.get("steps", 0)),
+            duration=int(body.get("duration", 5)),
+            crossfade=int(body.get("crossfade", 6)),
+            seam_mode=str(body.get("seam_mode", "dissolve")),
             seed=seed,
             lora_config=str(body.get("lora_config", "[]")),
             diffusion=str(body.get("diffusion", "")),
         )
-        _mark_latest_done(url, tool="video", prompt=str(body.get("prompt", "")))
+        _mark_latest_done(url, tool="video", prompt=prompt)
     except TimeoutError as e:
         # The backend's own wait timed out — the job may still be
         # running on ComfyUI, so this is RECOVERABLE (408): the

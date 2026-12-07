@@ -489,6 +489,43 @@ def test_api_video_passes_diffusion(client, tmp_config, monkeypatch):
     assert resp.json()["filename"] == "out.mp4"
 
 
+def test_api_video_wan21_passes_multi_params(client, tmp_config, monkeypatch):
+    received = {}
+
+    def fake_video(settings, **kwargs):
+        received.update(kwargs)
+        return "http://comfy/view?filename=out.mp4&type=output"
+
+    monkeypatch.setattr(server, "generate_video", fake_video)
+    resp = client.post(
+        "/api/video",
+        json={
+            "image": "a.png",
+            "model_version": "wan21",
+            "prompt": "p1",
+            "prompts": ["p1", "p2"],
+            "duration": 10,
+            "frames": 81,
+            "steps": 6,
+            "crossfade": 4,
+            "seam_mode": "black",
+            "negative_prompt": "extra",
+            "seed": "42",
+        },
+    )
+    assert resp.status_code == 200
+    assert received["prompt"] == "p1"
+    assert received["prompts"] == ["p1", "p2"]
+    assert received["duration"] == 10
+    assert received["frames"] == 81
+    assert received["steps"] == 6
+    assert received["crossfade"] == 4
+    assert received["seam_mode"] == "black"
+    assert received["negative_prompt"] == "extra"
+    assert received["seed"] == 42
+    assert resp.json()["filename"] == "out.mp4"
+
+
 def test_api_upscale_seed(client, tmp_config, monkeypatch):
     received = {}
 

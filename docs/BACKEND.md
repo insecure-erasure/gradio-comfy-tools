@@ -701,27 +701,51 @@ Other nodes: `SeedVR2 (Down)Load DiT Model` → **`SeedVR2LoadDiTModel`**, `Seed
 - Resolution / blend / color correction stay **fixed in the workflow** (2048, 0.15, "lab") — not exposed in the UI. Decision: keep them as workflow defaults.
 - No advanced modal: there are no tool-level advanced fields (the media base URL is a global setting, see §7).
 
-### 5.4 Video 🎬 — `generate_video.json` / `generate_video_wan22.json`
+### 5.4 Video 🎬 — `generate_video_multi.json` / `generate_video_wan22.json`
+
+Wan 2.1 uses a single 4-segment chain (`generate_video_multi.json`). The
+nominal duration selects how many fragments are executed: **5 s → 1**, **10 s
+→ 2**, **15 s → 3**, **20 s → 4**. The final output switch is lazy, so only
+the selected segments run. Wan 2.2 keeps the dual high/low workflow.
 
 | UI control (FRONTEND) | Backend parameter | Workflow node (title) |
 |---|---|---|
-| Model dropdown (Wan 2.1 / 2.2) | `model_version` (wan21 / wan22) | workflow file selection + `Load Diffusion Model`(s) |
+| Model dropdown (Wan 2.1 / 2.2) | `model_version` (wan21 / wan22) | workflow file selection |
 | 📁 Upload / 🔗 previous / URL field | `image` (filename or URL) | `Load Image (URL/Path)` |
-| 🎞️ Frames (81–161, 4n+1) | `length` (4n+1 snap) | `WanImageToVideo` |
-| 👣 Steps (4–10) | `steps` (wan22: odd→even) | `KSampler` (wan21, title "KSampler") / `KSampler HIGH` + `KSampler LOW` (wan22, class KSamplerAdvanced) |
-| 🌱 Seed + 🎲 | `seed` (0…2^50; 🎲 → random en cliente) | `EasySeed` |
-| Negative Prompt | `negative_prompt` (overrides default) | `Negative Prompt` |
+| ⏳ Duration (5/10/15/20 s) | `duration` | `duration index (0=5s 1=10s 2=15s 3=20s)` |
+| 🎞️ Frames per fragment (81–161, 4n+1) | `frames` | `S1 / I2V` … `S4 / I2V` (`length`) + anchor/tail `ImageFromBatch` |
+| 🔀 Crossfade (1–16 frames) | `crossfade` | every `CrossFadeImages` (`transition_start_index=-N`, `transitioning_frames=N`) + `black pad` (`batch_size=N`) |
+| 🌑 Through black | `seam_mode` (`dissolve` / `black`) | `seam mode (dip to black)` |
+| 👣 Steps (4–10) | `steps` | `S1 / sampler` … `S4 / sampler` (wan22: HIGH/LOW) |
+| 🌱 Seed + 🎲 | `seed` (0…2^50; 🎲 → random en cliente) | single `Seed` node shared by all four KSamplers (wan22: `EasySeed`) |
+| Prompt fields | `prompts` (1/2/3/4 strings) | `P1` … `P4` |
+| Negative Prompt (extra) | `negative_prompt` | `Negative Prompt` (concatenated with `Default Wan negative prompt`) |
 | Modal: Diffusion model (JSON) | `diffusion` (object wan21 / array wan22 with `path`) | `Load Diffusion Model`(s) per `path` (high/low) |
 | Modal: LoRA config (JSON) | `lora_config` (supports `path` high/low) | `Power Lora Loader (rgthree)` (filtered per path) |
-| Prompt (bottom bar) | `prompt` (motion) | `Positive Prompt` |
 
-Other nodes (wan21 and wan22): `CLIPLoader (GGUF)`, `WanImageToVideo`, `KSamplerAdvanced`, `WanVideoNAG` ("NAG HIGH"), `ModelSamplingSD3`, `SageAttention`, `VAE Decode`, `Frame Interpolate`, `RTX Video Super Resolution`, `Image Blend`, `Unsharpen mask`, `CLIP Vision Encode`; output: `Output MP4` (VHS_VideoCombine). Wan 2.2 adds the dual high/low path (two `Load Diffusion Model`, two `KSampler`, model sampling shifts).
+Other nodes: `CLIPLoader (GGUF)`, `WanVideoNAG` ("NAG HIGH"),
+`ModelSamplingSD3`, `SageAttention`, `VAE Decode`, `Frame Interpolate`,
+`RTX Video Super Resolution`, `CLIP Vision Encode`; output: `Output MP4`
+(VHS_VideoCombine). Wan 2.2 adds the dual high/low path (two
+`Load Diffusion Model`, two `KSampler`, model sampling shifts).
 
-**Model config** (same as `generate_video/tool.py` + README):
-- **Wan 2.1**: single path — `Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors`, sampler euler, scheduler simple, steps 4, cfg 1.0, shift 5.
+**Model config**:
+- **Wan 2.1 multi**: `Wan2.1-I2V-14B-480P-StepDistill-CfgDistill-Lightx2v-nvfp4.safetensors`, euler / simple, steps 4 (default), cfg 1.0, shift 3, NAG 11 / 0.25 / 2.5, `umt5-xxl-encoder-Q6_K.gguf`, `wan_2.1_vae.safetensors`.
 - **Wan 2.2**: dual high/low path — `Wan2.2-I2V-A14B-Moe-Distill-Lightx2v-{high,low}-nvfp4.safetensors`; high: heun, start 0 / end 2, add noise; low: euler, start 2 / end 10000, no noise.
 
-**Frames guardrail**: `_MIN_FRAMES=81`, `_MAX_FRAMES=161`, only 4n+1 valid; snap to the **nearest** 4n+1: `snapped = ((n-1)//4)*4+1`, then `snapped += 4` when `n - snapped > 2` (clamped) — exact mirror of `_snap_to_valid_frames` in `generate_video/tool.py`; the mockup implements the same logic (`snapVideoFrames`). **Steps guardrail**: 4–10; wan22 rounds odd→even.
+**Frames guardrail**: `_MIN_FRAMES=81`, `_MAX_FRAMES=161`, only 4n+1 valid;
+snap to the **nearest** 4n+1 (`_common.snap_frames`, mirrored by
+`snapVideoFrames` in the frontend). **Steps guardrail**: 4–10; Wan 2.2 rounds
+odd→even. **Crossfade guardrail**: 1–16 frames and smaller than `frames`.
+
+**Seed**: Wan 2.1 has ONE `Seed` node feeding all four KSamplers. The frontend
+only chooses random (🎲) or a fixed user seed; no per-segment seeds are
+derived. Wan 2.2 keeps its single `EasySeed`.
+
+**Duration math** (frames per fragment `N`, crossfade `C`, fragments `K`):
+- Dissolve: `raw_total = N + (K-1) × (N-C)`.
+- Through black: `raw_total = K × N`.
+- Output seconds = `raw_total / 16` (RIFE ×3 at 48 fps).
 
 ### 5.5 Face swap 👨🏻 — `face_swap.json`
 
@@ -774,7 +798,7 @@ seed as a string (JSON numbers would lose precision in the browser).
 | `edit_image.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `qwen_image_21_edit.json` | `RandomNoise` | `noise_seed` | uint64 |
 | `face_swap.json` | `RandomNoise` | `noise_seed` | uint64 |
-| `generate_video.json` / `generate_video_wan22.json` | `EasySeed` | `seed` | `2^50` (`1125899906842624`) |
+| `generate_video_multi.json` / `generate_video_wan22.json` | `Seed` / `EasySeed` | `seed` | `2^50` (`1125899906842624`) |
 | `seedvr2_upscale.json` | `SeedVR2 Video Upscaler (v2.5.24)` | `seed` | uint32 (`4294967295`) |
 
 Notes:
@@ -785,8 +809,8 @@ Notes:
 - `qwen_image_21.json` has a single `RandomNoise` shared by both stages, so
 the seed reaches both; with `Increase randomness` on, stage 2 switches to
 `DisableNoise` and continues the stage-1 latent.
-- Video uses one `EasySeed` node whose output feeds both KSamplers (wan22) or
-  the single sampler (wan21).
+- Video uses one seed node: `Seed` in Wan 2.1 multi, feeding all four
+  KSamplers; `EasySeed` in Wan 2.2, feeding both KSamplers.
 - The frontend keeps seeds as **decimal strings** and parses/validates them
   with `BigInt` (`static/js/seed.js`): uint64 stays exact, unlike JS
   `Number` (safe only to `2^53−1`). The seed inputs are text fields, not

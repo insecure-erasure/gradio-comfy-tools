@@ -19,6 +19,18 @@
       <textarea id="promptInputVideo" class="prompt-input" data-tab="video"
         placeholder="Describe the motion and action (e.g., &quot;a cat walking slowly through a field of flowers, gentle breeze&quot;)..."
         onclick="openPromptModal()"></textarea>
+      <!-- Wan 2.1 multi: extra fragment prompts. The main video textarea is
+           P1; these are P2-P4 and are shown/hidden by syncVideoPromptFields()
+           according to the selected duration (1/2/3/4 fragments). They are
+           NOT .prompt-input: switchTab only toggles the main field per tab. -->
+      <div id="videoExtraPrompts" class="video-extra-prompts">
+        <textarea id="promptInputVideo2" class="prompt-extra-input" aria-label="Fragment 2 prompt"
+          placeholder="Fragment 2 — describe the motion..."></textarea>
+        <textarea id="promptInputVideo3" class="prompt-extra-input" aria-label="Fragment 3 prompt"
+          placeholder="Fragment 3 — describe the motion..."></textarea>
+        <textarea id="promptInputVideo4" class="prompt-extra-input" aria-label="Fragment 4 prompt"
+          placeholder="Fragment 4 — describe the motion..."></textarea>
+      </div>
       <!-- Face swap: OPTIONAL extra prompt — the workflow concatenates it
            AFTER its built-in head_swap instructions via a StringConcatenate
            node (empty prompt = built-in instructions unchanged). Readonly

@@ -41,16 +41,46 @@
          video.js keep working without modifications). -->
     <div id="videoParams" data-params-block hidden>
       <div id="videoParamsFrames" data-chip-section="frames">
-        <!-- Row: Frames -->
-        <div class="field-row">
+        <!-- Row: Duration (Wan 2.1 multi only) -->
+        <div class="field-row" id="videoDurationRow">
           <div class="field-inline" style="flex:1">
-            <label title="Frames (4n+1, 81–161)">🎞️</label>
+            <label title="Duration">⏳</label>
+            <select id="videoDuration" onchange="onVideoDurationChange()">
+              <option value="5">5 s</option>
+              <option value="10">10 s</option>
+              <option value="15">15 s</option>
+              <option value="20">20 s</option>
+            </select>
+          </div>
+        </div>
+        <!-- Row: Frames per fragment (Wan 2.1) / Frames (Wan 2.2) -->
+        <div class="field-row" id="videoFramesRow">
+          <div class="field-inline" style="flex:1">
+            <label id="videoFramesLabel" title="Frames (4n+1, 81–161)">🎞️</label>
             <div class="stepper">
               <button class="stepper-btn" onclick="stepVideoFrames(-4)" title="Decrease">−</button>
               <input type="number" id="videoFrames" value="81" min="81" max="161" step="4" oninput="onVideoFramesInput()">
               <button class="stepper-btn" onclick="stepVideoFrames(4)" title="Increase">+</button>
             </div>
           </div>
+        </div>
+        <!-- Row: Crossfade (Wan 2.1 multi only) -->
+        <div class="field-row" id="videoCrossfadeRow">
+          <div class="field-inline" style="flex:1">
+            <label title="Crossfade frames">🔀</label>
+            <div class="stepper">
+              <button class="stepper-btn" onclick="stepVideoCrossfade(-1)" title="Decrease">−</button>
+              <input type="number" id="videoCrossfade" value="6" min="1" max="16" step="1" oninput="onVideoCrossfadeInput()">
+              <button class="stepper-btn" onclick="stepVideoCrossfade(1)" title="Increase">+</button>
+            </div>
+          </div>
+        </div>
+        <!-- Row: Through black (Wan 2.1 multi only) -->
+        <div class="field-row" id="videoThroughBlackRow">
+          <label class="check-label" title="Fade through black between fragments">
+            <input type="checkbox" id="videoThroughBlack" onchange="updatePromptChips()">
+            🌑 Through black
+          </label>
         </div>
       </div>
       <div id="videoParamsStepSeed" data-chip-section="stepseed">
