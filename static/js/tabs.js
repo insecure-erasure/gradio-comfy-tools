@@ -780,8 +780,16 @@ function updatePromptChips() {
           const colorTxt = currentTab === 'edit'
             ? _formatColorMatch(document.getElementById('editColorMatch')?.value)
             : '';
+          // MOSS Image exposes 🎚️ CFG (the only family whose guiders accept
+          // a value other than 1.0): prefix it like the face-swap chip.
+          let cfgTxt = '';
+          if (currentTab === 'generate' && toolbarValues.genFamily === 'moss') {
+            const cfgEl = document.getElementById('genCfg');
+            const cfg = parseFloat(cfgEl?.value);
+            cfgTxt = '🎚️ ' + (isNaN(cfg) ? 1 : cfg).toFixed(1) + ' ';
+          }
           // Values first, dice at the far right (the numbers act as separators).
-          ssLabel.textContent = `${steps.value}` + colorTxt +
+          ssLabel.textContent = cfgTxt + `${steps.value}` + colorTxt +
             ((rnd && rnd.checked) ? ' 🎲' : '');
         }
       }
@@ -790,6 +798,15 @@ function updatePromptChips() {
   // Keep the Extend popover's Source/Output estimate in sync with the
   // padding controls and the loaded source dimensions.
   if (typeof updateEditExtendInfo === 'function') updateEditExtendInfo();
+  // The 👣 chip gains 🎚️ CFG only for MOSS Image; keep its tooltip honest.
+  if (currentTab === 'generate') {
+    const ssChip = document.getElementById(CHIP_IDS.stepseed);
+    if (ssChip) {
+      ssChip.title = toolbarValues.genFamily === 'moss'
+        ? 'CFG, steps and seed'
+        : 'Steps and seed';
+    }
+  }
   // Chip labels change their width (e.g. ↔/↕ padding totals): re-check the
   // overlay vs. the modal's action pills.
   schedulePromptChipsLayout();
@@ -812,6 +829,7 @@ function openChipPopover(kind) {
   let title = info.title || kind;
   if (kind === 'stepseed') {
     if (currentTab === 'face_swap') title = 'CFG, steps, seed & color';
+    else if (currentTab === 'generate' && toolbarValues.genFamily === 'moss') title = 'CFG, steps & seed';
     else if (currentTab === 'edit') title = 'Steps, seed & color';
   }
   document.getElementById('chipPopoverTitle').textContent = title;

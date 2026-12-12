@@ -466,6 +466,25 @@ def test_api_generate_passes_model(client, tmp_config, monkeypatch):
     assert resp.json()["display"].startswith("/media/")
 
 
+def test_api_generate_passes_cfg(client, tmp_config, monkeypatch):
+    received = {}
+
+    def fake_generate(settings, **kwargs):
+        received.update(kwargs)
+        return "http://comfy/view?filename=out.png&type=output"
+
+    monkeypatch.setattr(server, "generate_image", fake_generate)
+    resp = client.post(
+        "/api/generate",
+        json={"family": "moss", "prompt": "hi", "cfg": 2.5},
+    )
+    assert resp.status_code == 200
+    assert received["cfg"] == 2.5
+    # Omitted/empty keeps the backend default (None -> family cfg).
+    client.post("/api/generate", json={"family": "moss", "prompt": "hi", "cfg": ""})
+    assert received["cfg"] is None
+
+
 def test_api_video_passes_diffusion(client, tmp_config, monkeypatch):
     received = {}
 

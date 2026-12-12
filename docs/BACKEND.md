@@ -218,11 +218,12 @@ Precedence: `UI control / global setting  >  workflow default`
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
 | 👣 Steps (auto per family) | `steps` (1–50; 0 = family default; **ignored** by `fixed_steps` families, see below) | `Steps` (via `BasicScheduler`) |
+| 🎚️ CFG (MOSS Image only) | `cfg` (0–8, step 0.1; `null`/omitted = 1.0) | `CFG Guider 1` / `CFG Guider 2` |
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | LoRAs (advanced modal: `LoRA config (JSON)`) | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar) | `prompt` | `Prompt` → `CLIP Text Encode (Prompt)` |
 | *(API/CLI only)* free-form model file | `model` (.safetensors; the GUI does not send it — it picks a family checkpoint instead) | `Load Diffusion Model` / the active Qwen branch |
-| Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; the Qwen Image 2.1 family always runs `qwen_image_21.json`, where the toggle is a node input (see below) |
+| Modal: **Increase randomness** (Z-Image Turbo / Krea 2 / FLUX.2 / Qwen Image 2.1 / MOSS Image) | `variability` (bool) | selects `dit_var.json` (Z-Image/Krea 2) or `flux2_var.json` (FLUX.2) instead; Qwen Image 2.1 and MOSS Image always run their own file, where the toggle is a node input (see below) |
 
 Other relevant nodes: `SamplerCustomAdvanced`, `KSamplerSelect`, `CFGGuider`, `Switch (SIGMAS)`, `VAE Decode`; output: `Random Preview Image`.
 
@@ -231,10 +232,11 @@ modes run `workflows/qwen_image_21.json`, a single graph with TWO checkpoints
 and an `Increase randomness` input. See "qwen_image_21 mapping" below.
 
 **MOSS Image** (`moss`) also has its own graph,
-`workflows/moss_t2i.json`. It carries three checkpoints and a selectable text
+`workflows/moss_t2i.json`. It carries four checkpoints and a selectable text
 encoder, and the same file holds both modes (as with Qwen, the
 `Increase randomness` toggle is a node input); `generate_image()` dispatches
-it to `build_moss_workflow`.
+it to `build_moss_workflow`. It is the only Generate family with a
+user-selectable `cfg`, written to both CFG guiders.
 
 **A family groups the checkpoints that can run its workflow**:
 `FAMILY_CONFIGS[family]["base_models"]` maps a display name to the model file
@@ -271,7 +273,7 @@ encoder** select shows those names.
 | Krea 2 | `Krea 2` → krea2_turbo_mixed_nvfp4 | qwen3_vl_4b_mxfp8 | qwen_image_vae | 16 | 1.0 | 8 | euler | simple |
 | FLUX.2 Klein | `FLUX.2 Klein` → flux-2-klein-9b-nvfp4 | qwen3_8b_nvfp4 | flux2-vae-small-bf16 | 16 | 1.0 | 6 | euler | (flux.2) |
 | Qwen Image 2.1 | `Qwen Image 2.1` → qwen_image_2.1_turbo_int8_convrot (combo 0) · `Uncensored Omni` → qwen-image-2.1-step90000-INT8-ConvRot + omni turbo LoRA (combo 1) | qwen3_vl_8b_nvfp4 | texture_fix_vae_for_qwen_image_2.1_bf16 | 16 | 1.0 | **8 (fixed)** | euler | — |
-| MOSS Image | `MOSS Image SFT` → moss_image_sft_int8_convrot (default) · `Dirty Moss` → dirty-moss-mxfp8-simple · `Kromoss INT8` → kromoss_int8_convrot | **selectable**: Qwen 3.5 4B + adapter (default) / Qwen 3.5 9B | flux2-vae-small-bf16 | 16 | 1.0 | 8 | euler | simple |
+| MOSS Image | `MOSS Image SFT` → moss_image_sft_int8_convrot (default) · `Dirty Moss V3` → Dirty-MossV3-INT8-convrot · `Jib Mix MOSS V3` → Jib_Mix_Moss_V3_B_00001_INT8_convrot · `Kromoss` → kromoss_int8_convrot_mixed | **selectable**: Qwen 3.5 4B + adapter (default) / Qwen 3.5 9B | flux2-vae-small-bf16 | 16 | **1.0 (UI 0–8)** | 8 | euler | simple |
 
 **Optional — alternative text encoders (NOT integrated).** The server also
 holds two `w4a8` variants of encoders this table already uses; neither is
@@ -436,13 +438,14 @@ RandomNoise/KSampler, `2^50` for EasySeed, uint32 for SeedVR2). Stage 2 uses
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Flux 2 Latent` |
 | 👣 Steps | `steps` (1–50; 0 = 8) | `Base steps` (primitive). With variability on, the request is the TOTAL and the node gets `steps - 1`: the `Steps selector` picks between `Base steps` and its `Math Int (+1)` |
+| 🎚️ CFG | `cfg` (0–8, step 0.1; `null` = 1.0) | `CFG Guider 1` and `CFG Guider 2` (both stages) |
 | Seed + 🎲 | `seed` (uint64) | `RandomNoise` (shared by both stages) |
-| LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (its `moss/` directory is the LoRA filter; it feeds stage 2 only) |
+| LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (its `moss/` directory is the LoRA filter; it feeds stage 2 only). The UI splits the editor into step-distillation (DMD2 default) and regular LoRAs but merges both into this same array |
 | Modal: Increase randomness | `variability` | `Increase randomness` (`662`) → `Initial step selector` (split step 0/1), `Steps selector`, `Second sampler latent selector`, `Second sampler noise selector` (`DisableNoise`) |
 | Modal: Initial conditioning | `initial_conditioning` | `Initial conditioning` (same timestep-gated `ConditioningCombine` as the other variability graphs) |
 | — (per family) | — | `ConditioningTimestepThreshold`: 0.11 |
 | *(API/CLI only)* free-form model file | `model` | `Load Diffusion Model` |
-| — (fixed in JSON) | — | CFG 1 on both guiders, euler/simple, `SkipLayerGuidanceDiTSimple` (stage 1 only); the negative prompt stays in the graph and is zeroed by `Conditioning Zero Out` |
+| — (fixed in JSON) | — | euler/simple, `SkipLayerGuidanceDiTSimple` (stage 1 only); the negative prompt stays in the graph and is zeroed by `Conditioning Zero Out` |
 
 Unlike Qwen's `ImpactSwitch`, the text-encoder selector is a `TwoWaySwitch`:
 ComfyUI evaluates both inputs, so whichever encoder is selected, both CLIP

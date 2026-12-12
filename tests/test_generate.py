@@ -1058,6 +1058,29 @@ def test_moss_variability_honours_steps(mwf):
     assert resolve_moss_workflow(built)["Base steps"]["inputs"]["int"] == 4
 
 
+def test_moss_cfg_override_reaches_both_guiders(mwf):
+    # MOSS is the only Generate family with a user-selectable CFG: both
+    # guiders (standard and variability share the graph) must get the value.
+    built, meta = build_moss_workflow(mwf, prompt="hi", cfg=3.5)
+    nodes = resolve_moss_workflow(built)
+    assert meta["cfg"] == 3.5
+    assert nodes["CFG Guider 1"]["inputs"]["cfg"] == 3.5
+    assert nodes["CFG Guider 2"]["inputs"]["cfg"] == 3.5
+    # 0 is a VALID explicit value (no guidance), not "use the default".
+    built, meta = build_moss_workflow(mwf, prompt="hi", cfg=0.0)
+    assert meta["cfg"] == 0.0
+    assert resolve_moss_workflow(built)["CFG Guider 1"]["inputs"]["cfg"] == 0.0
+
+
+def test_moss_cfg_defaults_to_one_and_rejects_out_of_bounds(mwf):
+    built, meta = build_moss_workflow(mwf, prompt="hi")
+    assert meta["cfg"] == 1.0
+    assert resolve_moss_workflow(built)["CFG Guider 2"]["inputs"]["cfg"] == 1.0
+    for bad in (-0.1, 8.1, "nope"):
+        with pytest.raises(GenerateError):
+            build_moss_workflow(mwf, prompt="hi", cfg=bad)
+
+
 def test_moss_variability_rejects_single_step(mwf):
     with pytest.raises(GenerateError):
         build_moss_workflow(mwf, prompt="hi", variability=True, steps=1)

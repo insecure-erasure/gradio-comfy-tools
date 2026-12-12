@@ -884,6 +884,7 @@ def api_generate(body: dict) -> dict:
         _pending_tool = "generate"
         _pending_prompt = str(body.get("prompt", ""))
         seed = _resolve_request_seed(body, "generate")
+        cfg_raw = body.get("cfg")
         url = generate_image(
             s,
             family=str(body.get("family", "zimage")),
@@ -898,6 +899,7 @@ def api_generate(body: dict) -> dict:
             text_encoder=str(body.get("text_encoder", "")),
             variability=bool(body.get("variability", False)),
             initial_conditioning=str(body.get("initial_conditioning", "")),
+            cfg=float(cfg_raw) if cfg_raw not in (None, "") else None,
         )
         _mark_latest_done(url, tool="generate", prompt=str(body.get("prompt", "")))
     except TimeoutError as e:

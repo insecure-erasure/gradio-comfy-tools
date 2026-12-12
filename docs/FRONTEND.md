@@ -200,7 +200,7 @@ Toolbar (nav): Model dropdown + ⚙️ + ↺.
 | FLUX.2 Klein | FLUX.2 Klein | 6 | 16 |
 | Z-Image Turbo | Z-Image Turbo | 9 | 16 |
 | Qwen Image 2.1 | Qwen Image 2.1 (default) · Uncensored Omni | 8 (locked) | 16 |
-| MOSS Image | MOSS Image SFT (default) · Dirty Moss · Kromoss INT8 | 8 (9 with randomness) | 16 |
+| MOSS Image | MOSS Image SFT (default) · Dirty Moss V3 · Jib Mix MOSS V3 · Kromoss | 8 (9 with randomness) | 16 |
 
 With **Increase randomness** enabled the step budget and rounding come from
 the variability config instead: Z-Image Turbo 10 steps / 16, Krea 2 9 steps /
@@ -228,7 +228,16 @@ MOSS Image adds a second scoped dropdown in ⚙️: **Text encoder** (Qwen 3.5
 that family (the same rule as `base_model`), and the backend maps it to the
 graph's `Custom Combo` index. The options come from the family API payload
 (`text_encoders` + `default_text_encoder`), with `FAMILY_DEFAULTS.moss` as
-an offline mirror.
+an offline mirror. MOSS is also the only Generate family with a user-editable
+**🎚️ CFG**: its 👣 chip exposes the stepper (0–8, step 0.1, default 1.0; 0 =
+no guidance), sent as `cfg` and written to both CFG guiders. The other
+families keep their workflow's fixed 1.0 and never send it.
+
+In the same ⚙️ modal, MOSS splits the LoRAs into **Step-distillation LoRA**
+(single select: DMD/DMD2, `...-steps-...`, `distill`; DMD2 is selected by
+default the first time) and the regular **LoRA config** editor (everything
+else in `moss/`). Both merge into the same `lora_config` array on save, so the
+Power Lora Loader and `moss_t2i.json` are unchanged.
 
 The value is the exact filename, stored as `base_model` **together with
 `base_family`**, and `generateImage()` only sends it while that family is the
@@ -730,7 +739,7 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
 
 | Tab | Fields |
 |---|---|
-| Generate | **`Model`** (the family's checkpoints, dropdown fed by `/api/diffusion-models?family=...`) · **`Text encoder`** (MOSS Image only: Qwen 3.5 9B / Qwen 3.5 4B, from the same family payload; the 4B encoder is the default) · LoRA editor · `Increase randomness` (checkbox, rendered for every family in `VARIABILITY_FAMILIES`: Z-Image Turbo, Krea 2, FLUX.2 and Qwen Image 2.1 — never for MOSS) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
+| Generate | **`Model`** (the family's checkpoints, dropdown fed by `/api/diffusion-models?family=...`) · **`Text encoder`** (MOSS Image only: Qwen 3.5 9B / Qwen 3.5 4B, from the same family payload; the 4B encoder is the default) · LoRA editor (MOSS: **Step-distillation LoRA** single select, DMD2 by default, + regular LoRA editor) · `Increase randomness` (checkbox, rendered for every family in `VARIABILITY_FAMILIES`: Z-Image Turbo, Krea 2, FLUX.2, Qwen Image 2.1 and MOSS) · `initial conditioning` (text input rendered as its own lowercase placeholder, below the checkbox and enabled/dimmed only while it is checked) |
 | Edit | **`Model`** (same family-scoped list as Generate) · LoRA editor |
 | Upscale | *(none)* |
 | Video (wan21) | `Diffusion model` (dropdown) · LoRA editor · `Negative prompt (extra)` (bottom) |
@@ -763,6 +772,13 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
   empty/blank rows are dropped both when parsing saved configs and when
   saving (`parseLoraJson` / `loraSetsToJson`), and "＋ Add LoRA" only adds
   a row when the server actually has LoRAs.
+  For **MOSS Image** the Generate modal splits this editor in two: the
+  **Step-distillation LoRA** is a single select (no Add/Remove; a `— none —`
+  option clears it) listing only the LoRAs whose basename contains `dmd`,
+  `steps` or `distill`, with **DMD2 pre-selected on first open** (a saved empty
+  choice is respected); the regular editor lists the rest of `moss/`. Both
+  are merged (step first) into the same `advancedValues.lora` array, so the
+  workflow's existing Power Lora Loader loads them exactly like before.
 - **Model dropdowns**: the generic list (Video, and the legacy Edit select) is
   the raw `/models/diffusion_models` (via `GET /api/diffusion-models`) with a
   "— default —" empty option. The **Generate/Edit `Model`** field is different:

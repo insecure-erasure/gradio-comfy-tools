@@ -298,6 +298,10 @@ DEFAULT_MEGAPIXEL = 1.0
 # Standard-mode bounds. The ceiling covers undistilled checkpoints: FLUX.2
 # [klein] Base is not step-distilled and BFL recommends ~50 steps for it.
 MIN_STEPS, MAX_STEPS = 1, 50
+# MOSS-Image is the only family whose CFG is user-selectable. 1.0 is the
+# workflow default (step-distilled checkpoints expect no guidance); the
+# bounds mirror the face-swap tool, whose FLUX.2 guider uses the same range.
+MIN_CFG, MAX_CFG = 0.0, 8.0
 # Generate seeds go to RandomNoise or KSampler/KsamplerAdvanced, which accept
 # the full uint64 range. FLUX.2 uses this explicitly; the other Generate
 # builders use the same default.
@@ -1010,14 +1014,16 @@ def build_moss_workflow(
     model: str = "",
     variability: bool = False,
     initial_conditioning: str = "",
+    cfg: float | None = None,
 ) -> tuple[dict[str, dict], dict[str, Any]]:
     """Inject parameters into the MOSS-Image graph (``moss_t2i.json``).
 
     ``base_model`` picks one of the family's checkpoints and ``text_encoder``
     one of its two encoders through the ``Custom Combo`` + ``TwoWaySwitch``
     pair; the prompt/resolution/steps/seed/LoRAs go into the usual nodes.
-    CFG, sampler and scheduler stay at the family config (also the workflow's
-    defaults).
+    ``cfg`` overrides the family's guidance value (1.0) on BOTH guiders when
+    given; ``None`` keeps the workflow default. Sampler and scheduler stay at
+    the family config (also the workflow's defaults).
 
     One graph covers both modes, like ``qwen_image_21.json``:
     ``Increase randomness`` wraps five switches (the split step, the stage-2
@@ -1032,14 +1038,24 @@ def build_moss_workflow(
         raise GenerateError(
             f"build_moss_workflow requires family={MOSS_FAMILY!r}, got {family!r}"
         )
-    cfg = MODEL_CONFIGS[family]
+    family_cfg = MODEL_CONFIGS[family]
     vcfg = VARIABILITY_CONFIGS[family]
     base_name, base_entry = resolve_base_model(family, base_model)
     te_name, te_entry = resolve_text_encoder(family, text_encoder)
+    if cfg is not None:
+        try:
+            cfg = float(cfg)
+        except (TypeError, ValueError):
+            raise GenerateError(f"cfg must be a number, got {cfg!r}") from None
+        if not (MIN_CFG <= cfg <= MAX_CFG):
+            raise GenerateError(
+                f"cfg must be in [{MIN_CFG:g}, {MAX_CFG:g}], got {cfg:g}"
+            )
+    effective_cfg = family_cfg["cfg"] if cfg is None else cfg
     p = _normalize_params(
         prompt=prompt,
         steps=steps,
-        family_cfg=vcfg if variability else cfg,
+        family_cfg=vcfg if variability else family_cfg,
         megapixel=megapixel,
         aspect_ratio=aspect_ratio,
         seed=seed,
@@ -1061,20 +1077,20 @@ def build_moss_workflow(
 
     # Model stack: only the selected checkpoint and encoder branch change.
     nodes["Load Diffusion Model"]["inputs"]["unet_name"] = p["model"] or base_entry["file"]
-    nodes["Load VAE"]["inputs"]["vae_name"] = cfg["vae"]
+    nodes["Load VAE"]["inputs"]["vae_name"] = family_cfg["vae"]
     te_branch = (
         "Load CLIP (Qwen 3.5 9B)"
         if te_entry.get("combo_index") == 0
         else "Load CLIP (Qwen 3.5 4B)"
     )
     nodes[te_branch]["inputs"]["clip_name"] = te_entry["file"]
-    nodes[te_branch]["inputs"]["type"] = cfg["clip_type"]
+    nodes[te_branch]["inputs"]["type"] = family_cfg["clip_type"]
     nodes["Custom Combo"]["inputs"]["index"] = te_entry.get("combo_index", 0)
     nodes["Custom Combo"]["inputs"]["choice"] = te_entry.get(
         "combo_choice", te_name
     )
 
-    _inject_resolution(nodes, p, megapixel, cfg["vae_scale_factor"])
+    _inject_resolution(nodes, p, megapixel, family_cfg["vae_scale_factor"])
     _inject_variability_conditioning(
         nodes,
         p,
@@ -1087,16 +1103,16 @@ def build_moss_workflow(
 
     # Mode + schedule. ``Base steps`` feeds the ``Steps selector`` (Base steps
     # vs its mathInt +1), the seed goes to the single shared ``RandomNoise``
-    # and both guiders take the family CFG (stage 1 runs on the raw UNET, so
+    # and both guiders take the selected CFG (stage 1 runs on the raw UNET, so
     # the LoRA loader keeps feeding stage 2 only, same as the other families).
     nodes["Base steps"]["inputs"]["int"] = base_steps
     nodes["Increase randomness"]["inputs"]["value"] = bool(variability)
     nodes["RandomNoise"]["inputs"]["noise_seed"] = p["seed"]
-    nodes["CFG Guider 1"]["inputs"]["cfg"] = cfg["cfg"]
-    nodes["CFG Guider 2"]["inputs"]["cfg"] = cfg["cfg"]
-    nodes["KSamplerSelect 1"]["inputs"]["sampler_name"] = cfg["sampler"]
-    nodes["KSamplerSelect 2"]["inputs"]["sampler_name"] = cfg["sampler"]
-    nodes["BasicScheduler"]["inputs"]["scheduler"] = cfg["scheduler"]
+    nodes["CFG Guider 1"]["inputs"]["cfg"] = effective_cfg
+    nodes["CFG Guider 2"]["inputs"]["cfg"] = effective_cfg
+    nodes["KSamplerSelect 1"]["inputs"]["sampler_name"] = family_cfg["sampler"]
+    nodes["KSamplerSelect 2"]["inputs"]["sampler_name"] = family_cfg["sampler"]
+    nodes["BasicScheduler"]["inputs"]["scheduler"] = family_cfg["scheduler"]
 
     meta = {
         "family": family,
@@ -1110,8 +1126,9 @@ def build_moss_workflow(
         "steps": p["steps"],
         "base_steps": base_steps,
         "seed": p["seed"],
+        "cfg": effective_cfg,
         "megapixel": megapixel,
-        "divisible_by": cfg["vae_scale_factor"],
+        "divisible_by": family_cfg["vae_scale_factor"],
         "timestep_threshold": vcfg["timestep_threshold"],
         "variability": bool(variability),
         "fixed_steps": False,
@@ -1269,6 +1286,7 @@ def generate_image(
     timeout: float = 120.0,
     variability: bool = False,
     initial_conditioning: str = "",
+    cfg: float | None = None,
 ) -> str:
     """Run the Generate workflow and return the output image URL.
 
@@ -1281,7 +1299,9 @@ def generate_image(
     Z-Image Turbo / Krea 2, flux2_var.json for FLUX.2. Qwen Image 2.1 and
     MOSS Image always use their own file, where the toggle is a node input.
     ``initial_conditioning`` is the conditioning that replaces the prompt for
-    the first timestep slice of that workflow (ignored otherwise).
+    the first timestep slice of that workflow (ignored otherwise). ``cfg``
+    overrides the guidance on the MOSS-Image guiders (0–8; ``None`` keeps
+    the family's 1.0) and is ignored by the families without a CFG control.
     """
     if family == MOSS_FAMILY:
         workflow = load_moss_workflow()
@@ -1299,6 +1319,7 @@ def generate_image(
             lora_config=lora_config,
             model=model,
             initial_conditioning=initial_conditioning,
+            cfg=cfg,
         )
     elif family == QWEN21_FAMILY:
         # Both modes share qwen_image_21.json: the toggle is a node input.

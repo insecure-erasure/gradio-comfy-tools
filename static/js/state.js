@@ -63,9 +63,11 @@ const FAMILY_DEFAULTS = {
   // exposes a Custom Combo (Qwen 3.5 9B / 4B) + TwoWaySwitch; the advanced
   // modal renders it as its own dropdown. Its graph also carries the
   // two-stage "Increase randomness" path, so the step budget grows by one
-  // (8 normally, 9 with the toggle — the graph derives base+1).
+  // (8 normally, 9 with the toggle — the graph derives base+1). It is also
+  // the only family with a real CFG guider, so the 👣 chip exposes 🎚️ CFG.
   moss: {
     label: 'MOSS Image', steps: 8, vae: 16, varSteps: 9,
+    configurableCfg: true,
     textEncoders: ['Qwen 3.5 9B', 'Qwen 3.5 4B'],
     defaultTextEncoder: 'Qwen 3.5 4B',
   },

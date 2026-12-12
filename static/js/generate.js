@@ -27,6 +27,8 @@ function generateImage() {
   const baseModel = baseModelForRequest(adv, family);
   // Text encoder, for the families whose graph exposes a selector (MOSS).
   const textEncoder = textEncoderForRequest(adv, family);
+  // CFG, for the families whose guidance is not pinned at 1.0 (MOSS).
+  const cfg = cfgForRequest(family);
   // "Increase randomness" only applies to the families whose workflow can be
   // split into two stages (VARIABILITY_FAMILIES, from FAMILY_DEFAULTS).
   const variability = !!adv.variability && VARIABILITY_FAMILIES.includes(family);
@@ -68,6 +70,7 @@ function generateImage() {
     steps: parseInt(steps), seed, lora_config: loraConfig,
     base_model: baseModel, text_encoder: textEncoder,
     variability, initial_conditioning: initialConditioning,
+    cfg,
   }).then(res => {
     finalizeGenerate(res);
   }).catch(err => {
@@ -121,6 +124,31 @@ function stepMp(delta) {
   onModelFamilyChange();
   updatePromptChips();
 }
+
+// 🎚️ CFG: only the families whose workflow exposes a real guider value
+// (MOSS) render the control. 0 is a valid value (no guidance); the bounds
+// mirror tools/generate.py MIN_CFG / MAX_CFG and the face-swap stepper.
+const MIN_GEN_CFG = 0;
+const MAX_GEN_CFG = 8;
+
+function _clampGenCfg(n) {
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(MAX_GEN_CFG, Math.max(MIN_GEN_CFG, Math.round(n * 10) / 10));
+}
+function stepGenCfg(d) {
+  const input = document.getElementById('genCfg');
+  const current = parseFloat(input.value);
+  input.value = _clampGenCfg((Number.isFinite(current) ? current : 1) + d);
+  updatePromptChips();
+}
+function onGenCfgInput() {
+  const input = document.getElementById('genCfg');
+  const n = parseFloat(input.value);
+  if (!Number.isFinite(n)) input.value = '1';
+  else input.value = _clampGenCfg(n);
+  updatePromptChips();
+}
+
 function stepSteps(delta) {
   const input = document.getElementById('genSteps');
   if (input.disabled) return; // fixed-step family (Qwen Image 2.1)
@@ -168,6 +196,7 @@ function onModelFamilyChange() {
 
   // Update steps input (variability mode has its own per-family default)
   syncVariabilitySteps();
+  syncGenerateCfgVisibility();
   updatePromptChips();
 
   // Show/hide custom ratio fields (dead code in the mockup — kept for parity)
@@ -206,6 +235,25 @@ function textEncoderForRequest(adv, family) {
   const defaults = FAMILY_DEFAULTS[family] || {};
   if (!defaults.textEncoders || !defaults.textEncoders.length) return '';
   return (adv && adv.text_encoder) || '';
+}
+
+// CFG for the families whose workflow exposes a guidance control (MOSS).
+// The other families stay at their workflow's fixed 1.0; returning null
+// means "do not send it" and keeps the backend default untouched.
+function cfgForRequest(family) {
+  const defaults = FAMILY_DEFAULTS[family] || {};
+  if (!defaults.configurableCfg) return null;
+  const input = document.getElementById('genCfg');
+  return _clampGenCfg(parseFloat(input?.value));
+}
+
+// Show the 🎚️ CFG row only for the families that honour it. The value is
+// kept across family switches; cfgForRequest never sends it for the rest.
+function syncGenerateCfgVisibility() {
+  const sel = document.getElementById('genModelFamily');
+  const defaults = FAMILY_DEFAULTS[(sel && sel.value) || toolbarValues.genFamily] || {};
+  const row = document.getElementById('genCfgRow');
+  if (row) row.style.display = defaults.configurableCfg ? 'flex' : 'none';
 }
 
 // Steps default for the active family, taking the variability workflow's own
@@ -283,6 +331,8 @@ function resetGenerate() {
   if (ar) ar.selectedIndex = 0;
   document.getElementById('genMegapixel').value = '1';
   document.getElementById('genSteps').value = '9';
+  const cfgInput = document.getElementById('genCfg');
+  if (cfgInput) cfgInput.value = '1';
   setSeedValue('generate', '0');
   document.getElementById('genSeedRandom').checked = true;
   document.getElementById('genSeed').disabled = true;

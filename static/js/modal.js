@@ -105,7 +105,20 @@ function generateFields() {
       default: defaults.defaultTextEncoder,
     });
   }
-  fields.push({ label: 'LoRA config', type: 'lora', path: 'main' });
+  // MOSS-Image: step-distillation LoRAs (DMD2 and friends) go in their own
+  // SINGLE-select control so one of them can be loaded on its own (DMD2 by
+  // default); everything else stays in the usual multi-row LoRA editor.
+  // Both are merged into the same `lora_config` array on save — the workflow
+  // loader already accepts any number of slots, so the graph is unchanged.
+  if (toolbarValues.genFamily === 'moss') {
+    fields.push({
+      label: 'Step-distillation LoRA', type: 'lora', path: 'step',
+      loraFilter: 'stepDistill', single: true,
+    });
+    fields.push({ label: 'LoRA config', type: 'lora', path: 'main', loraFilter: 'other' });
+  } else {
+    fields.push({ label: 'LoRA config', type: 'lora', path: 'main' });
+  }
   if (VARIABILITY_FAMILIES.includes(toolbarValues.genFamily)) {
     fields.push({ label: 'Increase randomness', type: 'checkbox', key: 'variability', onchange: 'onVariabilityToggle(this)' });
     fields.push({ type: 'text', key: 'initial_conditioning', placeholder: 'initial conditioning', disabled: true });
@@ -196,10 +209,11 @@ function renderField(f) {
   }
   if (f.type === 'lora') {
     const path = f.path || 'main';
+    const addBtn = f.single ? '' :
+      `<button class="btn btn-secondary btn-add-lora" id="btnAddLora-${path}" onclick="addModalLoraRow('${path}')">＋ Add LoRA</button>`;
     return `<div class="field" data-key="${f.key || ''}"><label>${f.label}</label>`
       + `<div id="loraRows-${path}" class="lora-editor"></div>`
-      + `<button class="btn btn-secondary btn-add-lora" id="btnAddLora-${path}" onclick="addModalLoraRow('${path}')">＋ Add LoRA</button>`
-      + `</div>`;
+      + `${addBtn}</div>`;
   }
   if (f.type === 'checkbox') {
     return `<div class="field field-row-label" data-key="${f.key || ''}"><label>${f.label}</label>`
@@ -298,14 +312,27 @@ function openModal(tab) {
   });
 
   // Populate each embedded LoRA editor from saved JSON (descends into the
-  // wan22 HIGH/LOW sections — their LoRA editors live inside sections)
+  // wan22 HIGH/LOW sections — their LoRA editors live inside sections).
+  // MOSS-Image splits the saved set: the step-distillation LoRA in its own
+  // single row, every other LoRA in the regular editor.
   const loraFields = flattenFields(cfg.fields).filter(f => f.type === 'lora');
-  loraFields.forEach(f => {
-    const path = f.path || 'main';
-    loraSets[path] = parseLoraJson(store.loraSets ? store.loraSets[path] : store.lora);
-    renderModalLoraRows(path);
-  });
+  modalLoraSpecs = {};
+  loraFields.forEach(f => { modalLoraSpecs[f.path || 'main'] = f; });
+  const mossSplit = tab === 'generate' && toolbarValues.genFamily === 'moss';
+  let mossStepDefaultPending = false;
+  if (mossSplit) {
+    mossStepDefaultPending = splitMossLoraSets(store);
+    if (mossStepDefaultPending) applyMossStepLoraDefault();
+    loraFields.forEach(f => renderModalLoraRows(f.path || 'main'));
+  } else {
+    loraFields.forEach(f => {
+      const path = f.path || 'main';
+      loraSets[path] = parseLoraJson(store.loraSets ? store.loraSets[path] : store.lora);
+      renderModalLoraRows(path);
+    });
+  }
   if (loraNames.length === 0) fetchLoras().then(() => {
+    if (mossSplit && mossStepDefaultPending) applyMossStepLoraDefault();
     loraFields.forEach(f => renderModalLoraRows(f.path || 'main'));
   });
   // Generate: the "Model" select lists the family's installed checkpoints
@@ -394,13 +421,19 @@ function saveAdvanced() {
     }
     mapped[version] = store;
   } else {
+    const isMossGenerate = currentModalTab === 'generate' &&
+      toolbarValues.genFamily === 'moss';
+    const loraPaths = [];
     (cfg.fields || []).forEach(f => {
       const label = f.label;
       if (f.type === 'lora') {
         const path = f.path || 'main';
         if (!mapped.loraSets) mapped.loraSets = {};
         mapped.loraSets[path] = loraSetsToJson(path);
-        mapped.lora = mapped.loraSets[path];
+        loraPaths.push(path);
+        // MOSS has two editors (step + main) that merge into one array below;
+        // every other tab still has a single set the backend reads as-is.
+        if (!isMossGenerate) mapped.lora = mapped.loraSets[path];
       } else if (f.type === 'select') {
         // Model: the checkpoint of the family ('' = the backend default).
         if (f.key) mapped[f.key] = values[f.key] || '';
@@ -413,6 +446,11 @@ function saveAdvanced() {
         mapped[f.key] = values[f.key];
       }
     });
+    // One `lora_config` array for the Power Lora Loader: the step-distillation
+    // LoRA first, then the regular ones (the graph loader doesn't change).
+    if (isMossGenerate && loraPaths.length) {
+      mapped.lora = combineLoraSetsJson(loraPaths);
+    }
   }
 
   if (currentModalTab === 'generate' || currentModalTab === 'edit') {
@@ -465,10 +503,22 @@ function diffusionSelectToJson(filename, path) {
 // single-set image tools, which the backend reads).
 
 let loraNames = [];           // fetched from {COMFYUI_BASE_URL}/models/loras
-let loraSets = {};            // { main: [...], high: [...], low: [...] } rows
+let loraSets = {};            // { main: [...], step: [...], high: [...], low: [...] } rows
 let loraNamesLoaded = false;  // true once the fetch resolved (for tests/UX)
 let diffusionModels = [];     // fetched from {COMFYUI_BASE_URL}/models/diffusion_models
 let diffusionLoaded = false;  // true once the fetch resolved
+let modalLoraSpecs = {};      // path -> { single, loraFilter } of the OPEN modal
+let mossStepDefaultEligible = false;  // no saved `step` key: DMD2 may be the default
+
+// MOSS-Image step-distillation LoRAs. They are the ones whose basename says
+// so (DMD / DMD2, "...-steps-...", "distill"); everything else is a regular
+// LoRA and goes in the other editor. DMD2 is selected by default the first
+// time the modal is opened (an explicitly saved empty choice is respected).
+const MOSS_STEP_LORA_PATH = 'step';
+const MOSS_STEP_LORA_FILTER = 'stepDistill';
+const MOSS_OTHER_LORA_FILTER = 'other';
+const MOSS_STEP_LORA_MARKERS = ['dmd', 'distill', 'steps'];
+const MOSS_STEP_LORA_DEFAULT_MARKER = 'dmd2';
 
 // LoRA strength bounds, mirroring LORA_STRENGTH_MIN/MAX in tools/_common.py.
 // ComfyUI accepts any number, but ±10 is beyond anything meaningful and is
@@ -479,6 +529,54 @@ const LORA_STRENGTH_MAX = 10;
 
 function clampLoraStrength(n) {
   return Math.min(LORA_STRENGTH_MAX, Math.max(LORA_STRENGTH_MIN, n));
+}
+
+function isMossStepLoraName(name) {
+  const base = purePath(name).name.toLowerCase();
+  return MOSS_STEP_LORA_MARKERS.some(marker => base.includes(marker));
+}
+
+function isDefaultMossStepLora(name) {
+  return purePath(name).name.toLowerCase().includes(MOSS_STEP_LORA_DEFAULT_MARKER);
+}
+
+// Split a saved Generate/MOSS set into the single step-distillation slot and
+// the regular LoRA rows. Stores written before the split only have `main`, so
+// legacy step LoRAs are migrated there; the returned flag tells the caller
+// that `step` was never saved and may therefore receive the DMD2 default.
+function splitMossLoraSets(store) {
+  const saved = store || {};
+  const sets = saved.loraSets || {};
+  const hasStep = Object.prototype.hasOwnProperty.call(sets, 'step');
+  const hasMain = Object.prototype.hasOwnProperty.call(sets, 'main');
+  let mainRows = parseLoraJson(hasMain ? sets.main : saved.lora);
+  let stepRows = hasStep ? parseLoraJson(sets.step) : [];
+  if (!hasStep) {
+    stepRows = mainRows.filter(r => isMossStepLoraName(r.name));
+    mainRows = mainRows.filter(r => !isMossStepLoraName(r.name));
+  }
+  loraSets.main = mainRows;
+  loraSets[MOSS_STEP_LORA_PATH] = stepRows.slice(0, 1);
+  mossStepDefaultEligible = !hasStep;
+  return mossStepDefaultEligible;
+}
+
+// First-open default: DMD2 when the server has it, otherwise the first
+// step-distillation LoRA available. Never overrides an explicitly saved
+// empty choice (that is what `mossStepDefaultEligible` tracks).
+function applyMossStepLoraDefault() {
+  if (!mossStepDefaultEligible) return false;
+  if (currentModalTab !== 'generate' || toolbarValues.genFamily !== 'moss') return false;
+  // An empty placeholder row (rendered before the LoRA list arrives) does not
+  // count as a choice: the default still replaces it.
+  const stepRows = loraSets[MOSS_STEP_LORA_PATH] || [];
+  if (stepRows.some(r => String(r.name || '').trim() !== '')) return false;
+  const opts = loraOptionsForContext(MOSS_STEP_LORA_FILTER);
+  if (!opts.length) return false;
+  const chosen = opts.find(o => isDefaultMossStepLora(o.value)) || opts[0];
+  loraSets[MOSS_STEP_LORA_PATH] = [{ name: chosen.value, strength: 1.0 }];
+  mossStepDefaultEligible = false;
+  return true;
 }
 
 function fetchDiffusionModels() {
@@ -608,6 +706,16 @@ function loraSetsToJson(path) {
   })), null, 2);
 }
 
+// Merge several editor sets (MOSS step + main) into the single array the
+// backend's `lora_config` expects. Empty rows are already dropped per set.
+function combineLoraSetsJson(paths) {
+  const all = [];
+  (paths || []).forEach(path => {
+    try { all.push(...JSON.parse(loraSetsToJson(path))); } catch (e) { /* empty set */ }
+  });
+  return JSON.stringify(all, null, 2);
+}
+
 function fetchLoras() {
   return fetch('/api/loras')
     .then(r => {
@@ -621,9 +729,14 @@ function fetchLoras() {
 function renderModalLoraRows(path) {
   const container = document.getElementById(`loraRows-${path}`);
   if (!container) return;
-  const rows = loraSets[path] || [];
-  // LoRA options filtered by the current model context, prefix stripped
-  const opts = loraOptionsForContext();
+  const spec = modalLoraSpecs[path] || {};
+  const single = !!spec.single;
+  const maxRows = single ? 1 : 4;
+  let rows = (loraSets[path] || []).slice(0, maxRows);
+  if (single && rows.length === 0) rows = [{ name: '', strength: 1.0 }];
+  // LoRA options filtered by the current model context AND by the editor:
+  // MOSS-Image keeps step-distillation LoRAs out of the regular list.
+  const opts = loraOptionsForContext(spec.loraFilter);
   // Separator-agnostic matching (dual-boot: a saved name may use / while
   // the server returns \, or vice versa).
   const norm = s => String(s).replace(/[\\/]+/g, '/');
@@ -644,7 +757,20 @@ function renderModalLoraRows(path) {
       sel = m ? m.value : '';
     }
     let options;
-    if (!sel) {
+    if (single) {
+      // A single-select control always offers "none" so the LoRA can be
+      // removed without deleting the row, and preserves a saved value whose
+      // file is gone (never silently falling back to another LoRA).
+      const missing = (row.name && !sel)
+        ? `<option value="${esc(row.name)}" selected>— not available: ${esc(purePath(row.name).name)} —</option>`
+        : '';
+      const noneSelected = sel ? '' : ' selected';
+      options = missing
+        + `<option value=""${noneSelected}>— none —</option>`
+        + opts.map(o =>
+          `<option value="${esc(o.value)}"${o.value === sel ? ' selected' : ''}>${esc(o.label)}</option>`
+        ).join('');
+    } else if (!sel) {
       // Saved LoRA is no longer in the list (file removed / renamed): show
       // a clearly non-matching placeholder so it never silently becomes a
       // different LoRA; if the user saves as-is the empty name is dropped.
@@ -655,6 +781,8 @@ function renderModalLoraRows(path) {
         `<option value="${esc(o.value)}"${o.value === sel ? ' selected' : ''}>${esc(o.label)}</option>`
       ).join('');
     }
+    const removeBtn = single ? '' :
+      `<button class="btn-remove-lora" onclick="removeLoraRow('${path}', ${i})" title="Remove">✕</button>`;
     html += `<div class="lora-row" data-i="${i}">
       <select class="lora-select" onchange="updateLoraRow('${path}', ${i}, 'name', this.value)">
         ${options}
@@ -664,12 +792,12 @@ function renderModalLoraRows(path) {
         <input type="number" inputmode="decimal" step="0.01" min="-10" max="10" value="${row.strength.toFixed(2)}" class="lora-strength-input" oninput="sanitizeLoraStrength('${path}', ${i}, this.value)" onblur="normalizeLoraStrength('${path}', ${i}, this)">
         <button class="stepper-btn" onpointerdown="startLoraStep('${path}', ${i}, 0.01, event)" onpointerup="stopLoraStep()" onpointerleave="stopLoraStep()" onpointercancel="stopLoraStep()" title="Increase">+</button>
       </div>
-      <button class="btn-remove-lora" onclick="removeLoraRow('${path}', ${i})" title="Remove">✕</button>
+      ${removeBtn}
     </div>`;
   });
   container.innerHTML = html;
   const addBtn = document.getElementById(`btnAddLora-${path}`);
-  if (addBtn) addBtn.disabled = rows.length >= 4;
+  if (addBtn) addBtn.disabled = rows.length >= maxRows;
 }
 
 // Directory prefix that groups LoRAs per model family/version on the server
@@ -724,7 +852,7 @@ function loraDirForContext() {
   }
 }
 
-function loraOptionsForContext() {
+function loraOptionsForContext(filter = null) {
   const dir = loraDirForContext();
   const items = loraNames.map(n => {
     const p = purePath(n);
@@ -733,7 +861,13 @@ function loraOptionsForContext() {
   if (!dir) return items.map(({ value, label }) => ({ value, label }));
   const target = dir.toLowerCase();
   // Strict: only the LoRAs under the model's directory are compatible.
-  return items.filter(i => i.dir === target).map(({ value, label }) => ({ value, label }));
+  let compatible = items.filter(i => i.dir === target);
+  if (filter === MOSS_STEP_LORA_FILTER) {
+    compatible = compatible.filter(i => isMossStepLoraName(i.value));
+  } else if (filter === MOSS_OTHER_LORA_FILTER) {
+    compatible = compatible.filter(i => !isMossStepLoraName(i.value));
+  }
+  return compatible.map(({ value, label }) => ({ value, label }));
 }
 
 function esc(s) {
@@ -742,8 +876,10 @@ function esc(s) {
 
 function addModalLoraRow(path) {
   const rows = loraSets[path] || [];
-  if (rows.length >= 4) return;
-  const first = loraOptionsForContext()[0]?.value || '';
+  const spec = modalLoraSpecs[path] || {};
+  const maxRows = spec.single ? 1 : 4;
+  if (rows.length >= maxRows) return;
+  const first = loraOptionsForContext(spec.loraFilter)[0]?.value || '';
   // Never add a row with an empty name ("a LoRA loaded" that is none) —
   // only when the server actually has LoRAs to pick from.
   if (!first) return showToast('No LoRAs available on the server');
@@ -760,12 +896,21 @@ function removeLoraRow(path, i) {
 }
 
 function updateLoraRow(path, i, key, val) {
-  const rows = loraSets[path] || [];
+  const rows = ensureLoraRow(path, i);
   if (key === 'strength') {
     const n = Number.parseFloat(val);
     rows[i].strength = Number.isFinite(n) ? clampLoraStrength(n) : 1.0;
   } else rows[i].name = val;
+}
+
+// Materialize the row being edited. The single MOSS step row is rendered even
+// when the saved set is empty, so a strength edit can arrive before the first
+// name selection — it must not crash (and later name choices must stick).
+function ensureLoraRow(path, i) {
+  const rows = loraSets[path] || [];
+  while (rows.length <= i) rows.push({ name: '', strength: 1.0 });
   loraSets[path] = rows;
+  return rows;
 }
 
 // Keep the strength field numeric and in sync with the model. type=number
@@ -776,26 +921,23 @@ function updateLoraRow(path, i, key, val) {
 // -> '0.00'). Partials keep the last valid strength in the model; the
 // field normalizes (re-render) on blur.
 function sanitizeLoraStrength(path, i, raw) {
-  const rows = loraSets[path] || [];
+  const rows = ensureLoraRow(path, i);
   const n = Number.parseFloat(raw);
   if (Number.isFinite(n)) rows[i].strength = clampLoraStrength(n);  // ignore partials like '-'
-  loraSets[path] = rows;
 }
 
 // Called when the field loses focus: snap the display to the model's
 // canonical form (toFixed(2)) so junk/partials never linger in the box.
 function normalizeLoraStrength(path, i, el) {
-  const rows = loraSets[path] || [];
+  const rows = ensureLoraRow(path, i);
   const n = Number.parseFloat(el.value);
   if (Number.isFinite(n)) rows[i].strength = clampLoraStrength(n);
-  loraSets[path] = rows;
   renderModalLoraRows(path);
 }
 
 function stepLoraStrength(path, i, delta) {
-  const rows = loraSets[path] || [];
+  const rows = ensureLoraRow(path, i);
   rows[i].strength = clampLoraStrength(Math.round((rows[i].strength + delta) * 100) / 100);
-  loraSets[path] = rows;
   renderModalLoraRows(path);
 }
 
