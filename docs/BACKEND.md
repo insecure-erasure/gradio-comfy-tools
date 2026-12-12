@@ -218,7 +218,7 @@ Precedence: `UI control / global setting  >  workflow default`
 | AR dropdown | `aspect_ratio` (w:h) | `Flux Resolution Calc` |
 | 📐 MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` |
 | 👣 Steps (auto per family) | `steps` (1–50; 0 = family default; **ignored** by `fixed_steps` families, see below) | `Steps` (via `BasicScheduler`) |
-| 🎚️ CFG (MOSS Image only) | `cfg` (0–8, step 0.1; `null`/omitted = 1.0) | `CFG Guider 1` / `CFG Guider 2` |
+| 🎚️ CFG (MOSS Image only) | `cfg` (0–8, step 0.05; `null`/omitted = 1.0) | `CFG Guider 1` / `CFG Guider 2` |
 | 🌱 Seed + 🎲 | `seed` (0…2^64−1; 🎲 → random en cliente) | `RandomNoise` |
 | LoRAs (advanced modal: `LoRA config (JSON)`) | `lora_config` | `Power Lora Loader (rgthree)` |
 | Prompt (bottom bar) | `prompt` | `Prompt` → `CLIP Text Encode (Prompt)` |
@@ -438,7 +438,7 @@ RandomNoise/KSampler, `2^50` for EasySeed, uint32 for SeedVR2). Stage 2 uses
 | AR dropdown | `aspect_ratio` (w:h) | `Aspect ratio` (`StringConcatenate` → `custom_aspect_ratio`) |
 | MP stepper | `megapixel` (0.1–2.0) | `Flux Resolution Calc` → `Empty Flux 2 Latent` |
 | 👣 Steps | `steps` (1–50; 0 = 8) | `Base steps` (primitive). With variability on, the request is the TOTAL and the node gets `steps - 1`: the `Steps selector` picks between `Base steps` and its `Math Int (+1)` |
-| 🎚️ CFG | `cfg` (0–8, step 0.1; `null` = 1.0) | `CFG Guider 1` and `CFG Guider 2` (both stages) |
+| 🎚️ CFG | `cfg` (0–8, step 0.05; `null` = 1.0) | `CFG Guider 1` and `CFG Guider 2` (both stages) |
 | Seed + 🎲 | `seed` (uint64) | `RandomNoise` (shared by both stages) |
 | LoRAs | `lora_config` | `Power Lora Loader (rgthree)` (its `moss/` directory is the LoRA filter; it feeds stage 2 only). The UI splits the editor into step-distillation (DMD2 default) and regular LoRAs but merges both into this same array |
 | Modal: Increase randomness | `variability` | `Increase randomness` (`662`) → `Initial step selector` (split step 0/1), `Steps selector`, `Second sampler latent selector`, `Second sampler noise selector` (`DisableNoise`) |

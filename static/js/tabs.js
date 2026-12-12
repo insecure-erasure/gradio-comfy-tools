@@ -790,7 +790,7 @@ function updatePromptChips() {
           if (mossCfg) {
             const cfgEl = document.getElementById('genCfg');
             const cfg = parseFloat(cfgEl?.value);
-            cfgTxt = '🎚️ ' + (isNaN(cfg) ? 1 : cfg).toFixed(1) + ' ';
+            cfgTxt = '🎚️ ' + (isNaN(cfg) ? 1 : cfg).toFixed(2) + ' ';
             stepsTxt = '👣 ' + steps.value;
           }
           // Values first, dice at the far right (the numbers act as separators).

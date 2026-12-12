@@ -64,6 +64,20 @@ test('CFG is sent only for MOSS and is clamped to 0..8', () => {
   assert.strictEqual(cfgForRequest('moss'), 1);
 });
 
+test('CFG moves and snaps in 0.05 increments', () => {
+  el('genCfg').value = '1';
+  stepGenCfg(0.05);
+  assert.strictEqual(el('genCfg').value, '1.05');
+  stepGenCfg(0.05);
+  assert.strictEqual(el('genCfg').value, '1.1');
+  stepGenCfg(-0.05);
+  assert.strictEqual(el('genCfg').value, '1.05');
+  el('genCfg').value = '1.23';
+  onGenCfgInput();
+  assert.strictEqual(el('genCfg').value, '1.25');
+  assert.strictEqual(cfgForRequest('moss'), 1.25);
+});
+
 test('the CFG row is visible only for MOSS', () => {
   el('genModelFamily').value = 'moss';
   syncGenerateCfgVisibility();

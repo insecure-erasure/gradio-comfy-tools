@@ -130,10 +130,14 @@ function stepMp(delta) {
 // mirror tools/generate.py MIN_CFG / MAX_CFG and the face-swap stepper.
 const MIN_GEN_CFG = 0;
 const MAX_GEN_CFG = 8;
+// MOSS CFG moves in 0.05 steps (the buttons and the number input share it).
+const GEN_CFG_STEP = 0.05;
+const GEN_CFG_UNITS = 1 / GEN_CFG_STEP; // 20
 
 function _clampGenCfg(n) {
   if (!Number.isFinite(n)) return 1;
-  return Math.min(MAX_GEN_CFG, Math.max(MIN_GEN_CFG, Math.round(n * 10) / 10));
+  const snapped = Math.round(n * GEN_CFG_UNITS) / GEN_CFG_UNITS;
+  return Math.min(MAX_GEN_CFG, Math.max(MIN_GEN_CFG, snapped));
 }
 function stepGenCfg(d) {
   const input = document.getElementById('genCfg');
