@@ -230,8 +230,10 @@ graph's `Custom Combo` index. The options come from the family API payload
 (`text_encoders` + `default_text_encoder`), with `FAMILY_DEFAULTS.moss` as
 an offline mirror. MOSS is also the only Generate family with a user-editable
 **🎚️ CFG**: its 👣 chip exposes the stepper (0–8, step 0.1, default 1.0; 0 =
-no guidance), sent as `cfg` and written to both CFG guiders. The other
-families keep their workflow's fixed 1.0 and never send it.
+no guidance), sent as `cfg` and written to both CFG guiders. The static 👣
+chip icon is hidden for MOSS so the label reads **CFG first, then steps**
+(`🎚️ 1.0 👣 8 🎲`). The other families keep their workflow's fixed 1.0 and
+never send it.
 
 In the same ⚙️ modal, MOSS splits the LoRAs into **Step-distillation LoRA**
 (single select: DMD/DMD2, `...-steps-...`, `distill`; DMD2 is selected by

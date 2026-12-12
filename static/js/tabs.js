@@ -781,15 +781,20 @@ function updatePromptChips() {
             ? _formatColorMatch(document.getElementById('editColorMatch')?.value)
             : '';
           // MOSS Image exposes 🎚️ CFG (the only family whose guiders accept
-          // a value other than 1.0): prefix it like the face-swap chip.
+          // a value other than 1.0). The chip's fixed 👣 icon is hidden for
+          // MOSS so the label reads CFG first and steps second, exactly like
+          // the face-swap chip: 🎚️ 1.0 👣 8 🎲.
+          const mossCfg = currentTab === 'generate' && toolbarValues.genFamily === 'moss';
           let cfgTxt = '';
-          if (currentTab === 'generate' && toolbarValues.genFamily === 'moss') {
+          let stepsTxt = `${steps.value}`;
+          if (mossCfg) {
             const cfgEl = document.getElementById('genCfg');
             const cfg = parseFloat(cfgEl?.value);
             cfgTxt = '🎚️ ' + (isNaN(cfg) ? 1 : cfg).toFixed(1) + ' ';
+            stepsTxt = '👣 ' + steps.value;
           }
           // Values first, dice at the far right (the numbers act as separators).
-          ssLabel.textContent = cfgTxt + `${steps.value}` + colorTxt +
+          ssLabel.textContent = cfgTxt + stepsTxt + colorTxt +
             ((rnd && rnd.checked) ? ' 🎲' : '');
         }
       }
@@ -798,13 +803,15 @@ function updatePromptChips() {
   // Keep the Extend popover's Source/Output estimate in sync with the
   // padding controls and the loaded source dimensions.
   if (typeof updateEditExtendInfo === 'function') updateEditExtendInfo();
-  // The 👣 chip gains 🎚️ CFG only for MOSS Image; keep its tooltip honest.
+  // The 👣 chip gains 🎚️ CFG only for MOSS Image; keep its tooltip honest
+  // and hide the fixed 👣 chip icon so the label starts with CFG.
   if (currentTab === 'generate') {
     const ssChip = document.getElementById(CHIP_IDS.stepseed);
     if (ssChip) {
-      ssChip.title = toolbarValues.genFamily === 'moss'
-        ? 'CFG, steps and seed'
-        : 'Steps and seed';
+      const mossChip = toolbarValues.genFamily === 'moss';
+      ssChip.title = mossChip ? 'CFG, steps and seed' : 'Steps and seed';
+      const icon = ssChip.querySelector && ssChip.querySelector('.chip-icon');
+      if (icon) icon.style.display = mossChip ? 'none' : '';
     }
   }
   // Chip labels change their width (e.g. ↔/↕ padding totals): re-check the
