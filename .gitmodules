@@ -1,4 +1,4 @@
 [submodule "custom_nodes/wan_clip_bridge"]
 	path = custom_nodes/wan_clip_bridge
-	url = git@github-ie:insecure-erasure/ComfyUI-WanClipBridge
+	url = git@github.com:insecure-erasure/ComfyUI-WanClipBridge
 	branch = main
