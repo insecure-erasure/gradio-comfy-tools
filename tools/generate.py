@@ -188,8 +188,9 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "moss": {
         "base_models": {
             "MOSS Image SFT": {"file": "moss_image_sft_int8_convrot.safetensors"},
-            "Dirty Moss": {"file": "dirty-moss-mxfp8-simple.safetensors"},
-            "Kromoss INT8": {"file": "kromoss_int8_convrot.safetensors"},
+            "Dirty Moss V3": {"file": "Dirty-MossV3-INT8-convrot.safetensors"},
+            "Jib Mix MOSS V3": {"file": "Jib_Mix_Moss_V3_B_00001_INT8_convrot.safetensors"},
+            "Kromoss": {"file": "kromoss_int8_convrot_mixed.safetensors"},
         },
         "default_base_model": "MOSS Image SFT",
         "text_encoder": "qwen35_4b_int8_convrot.safetensors",
