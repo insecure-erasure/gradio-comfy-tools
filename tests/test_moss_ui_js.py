@@ -35,7 +35,10 @@ def test_cfg_control_is_wired_to_the_generate_api():
     assert 'id="genCfgRow"' in template
     assert 'id="genCfg"' in template
     assert 'step="0.05"' in template
+    assert 'onblur="onGenCfgBlur()"' in template
     assert 'stepGenCfg(-0.05)' in template
+    assert 'formatGenCfg' in _read("static", "js", "generate.js")
+    assert 'formatGenCfg' in _read("static", "js", "tabs.js")
     assert 'title="CFG (guidance)">🎚️' in template
     generate = _read("static", "js", "generate.js")
     assert "cfgForRequest(family)" in generate

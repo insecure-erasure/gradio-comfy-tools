@@ -139,17 +139,31 @@ function _clampGenCfg(n) {
   const snapped = Math.round(n * GEN_CFG_UNITS) / GEN_CFG_UNITS;
   return Math.min(MAX_GEN_CFG, Math.max(MIN_GEN_CFG, snapped));
 }
+
+// Human-readable CFG: one decimal for values on the 0.1 grid, two only when
+// the 0.05 step needs it (1.0, 1.05, 1.1, 1.15, 2.0) — no trailing zeros.
+function formatGenCfg(n) {
+  const v = _clampGenCfg(n);
+  const tenths = Math.round(v * 10);
+  return Math.abs(v * 10 - tenths) < 1e-9 ? v.toFixed(1) : v.toFixed(2);
+}
+
 function stepGenCfg(d) {
   const input = document.getElementById('genCfg');
   const current = parseFloat(input.value);
-  input.value = _clampGenCfg((Number.isFinite(current) ? current : 1) + d);
+  input.value = formatGenCfg((Number.isFinite(current) ? current : 1) + d);
   updatePromptChips();
 }
 function onGenCfgInput() {
+  // Do not rewrite the field while typing: type=number reports partial
+  // decimals ("1.") as empty, and writing a value back would eat the dot.
+  // The value is snapped/formatted on blur and clamped again on submit.
+  updatePromptChips();
+}
+function onGenCfgBlur() {
   const input = document.getElementById('genCfg');
   const n = parseFloat(input.value);
-  if (!Number.isFinite(n)) input.value = '1';
-  else input.value = _clampGenCfg(n);
+  input.value = formatGenCfg(Number.isFinite(n) ? n : 1);
   updatePromptChips();
 }
 
@@ -336,7 +350,7 @@ function resetGenerate() {
   document.getElementById('genMegapixel').value = '1';
   document.getElementById('genSteps').value = '9';
   const cfgInput = document.getElementById('genCfg');
-  if (cfgInput) cfgInput.value = '1';
+  if (cfgInput) cfgInput.value = '1.0';
   setSeedValue('generate', '0');
   document.getElementById('genSeedRandom').checked = true;
   document.getElementById('genSeed').disabled = true;

@@ -65,7 +65,7 @@ test('CFG is sent only for MOSS and is clamped to 0..8', () => {
 });
 
 test('CFG moves and snaps in 0.05 increments', () => {
-  el('genCfg').value = '1';
+  el('genCfg').value = '1.0';
   stepGenCfg(0.05);
   assert.strictEqual(el('genCfg').value, '1.05');
   stepGenCfg(0.05);
@@ -73,9 +73,18 @@ test('CFG moves and snaps in 0.05 increments', () => {
   stepGenCfg(-0.05);
   assert.strictEqual(el('genCfg').value, '1.05');
   el('genCfg').value = '1.23';
-  onGenCfgInput();
+  onGenCfgBlur();
   assert.strictEqual(el('genCfg').value, '1.25');
   assert.strictEqual(cfgForRequest('moss'), 1.25);
+});
+
+test('CFG display drops trailing zeros but keeps the 0.05 step', () => {
+  assert.strictEqual(formatGenCfg(1), '1.0');
+  assert.strictEqual(formatGenCfg(1.05), '1.05');
+  assert.strictEqual(formatGenCfg(1.1), '1.1');
+  assert.strictEqual(formatGenCfg(1.15), '1.15');
+  assert.strictEqual(formatGenCfg(2), '2.0');
+  assert.strictEqual(formatGenCfg(0), '0.0');
 });
 
 test('the CFG row is visible only for MOSS', () => {
