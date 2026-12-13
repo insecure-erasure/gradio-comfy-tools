@@ -687,7 +687,9 @@ def test_installed_family_models_is_exact_membership():
         "z_image_turbo_int8_convrot.safetensors",
         "z_image_turbo_int8_convrot-v2.safetensors",       # looks similar, is NOT it
         "krea2_turbo_mixed_nvfp4.safetensors",
+        "Krea-2-Turbo-w4a8.safetensors",
         "flux-2-klein-9b-nvfp4.safetensors",
+        "Flux2-Klein-9B-w4a8.safetensors",
         "flux3_image_klein_sd_MXFP8.safetensors",  # another family entirely
         "qwen_image_2.1_turbo_int8_convrot.safetensors",
         "kromoss_int8_convrot.safetensors",
@@ -703,10 +705,27 @@ def test_installed_family_models_is_exact_membership():
     # Declared but not installed -> reported, not silently substituted.
     assert q["missing"] == ["qwen-image-2.1-step90000-INT8-ConvRot.safetensors"]
     assert q["default"] == "qwen_image_2.1_turbo_int8_convrot.safetensors"
+    assert installed_family_models("krea2", available) == {
+        "models": [
+            "krea2_turbo_mixed_nvfp4.safetensors",
+            "Krea-2-Turbo-w4a8.safetensors",
+        ],
+        "default": "krea2_turbo_mixed_nvfp4.safetensors",
+        "missing": [],
+    }
+    f = installed_family_models("flux2", available)
+    assert f["models"] == [
+        "flux-2-klein-9b-nvfp4.safetensors",
+        "Flux2-Klein-9B-w4a8.safetensors",
+    ]
+    assert f["missing"] == []
     assert installed_family_models("krea2", []) == {
         "models": [],
         "default": "krea2_turbo_mixed_nvfp4.safetensors",
-        "missing": ["krea2_turbo_mixed_nvfp4.safetensors"],
+        "missing": [
+            "krea2_turbo_mixed_nvfp4.safetensors",
+            "Krea-2-Turbo-w4a8.safetensors",
+        ],
     }
     with pytest.raises(GenerateError):
         installed_family_models("nope", available)

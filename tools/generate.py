@@ -99,7 +99,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "krea2": {
         "base_models": {
             "Krea 2": {"file": "krea2_turbo_mixed_nvfp4.safetensors"},
-            "Krea 2 W4A8": {"file": "Krea-2-Turbo-w4a8.safetensor"},
+            "Krea 2 W4A8": {"file": "Krea-2-Turbo-w4a8.safetensors"},
         },
         "default_base_model": "Krea 2",
         "text_encoder": "qwen3_vl_4b_mxfp8.safetensors",
