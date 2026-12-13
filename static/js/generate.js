@@ -22,7 +22,10 @@ function generateImage() {
   const prompt = activePromptInput()?.value || '';
   // Advanced modal (⚙️): LoRA config + optional model override
   const adv = (window.advancedValues && window.advancedValues.generate) || {};
-  const loraConfig = adv.lora || '[]';
+  // Only the LoRAs trained for this family are valid. Filter at request time
+  // too: a stored config from another model (older session, family switched
+  // before this guard existed) must never be injected into the workflow.
+  const loraConfig = loraConfigForDir(adv.lora || '[]', loraDirForGenerate(family));
   // Checkpoint of the family, chosen in ⚙️ ("Model").
   const baseModel = baseModelForRequest(adv, family);
   // Text encoder, for the families whose graph exposes a selector (MOSS).
@@ -204,7 +207,14 @@ function onSeedRandomToggle() {
 // ── Model family -> auto steps + W/H calc ──
 function onModelFamilyChange() {
   const sel = document.getElementById('genModelFamily');
+  const previousFamily = toolbarValues.genFamily;
   toolbarValues.genFamily = sel.value;  // persist across tab switches
+
+  // LoRA configs are model-scoped: when the toolbar "Model" (family) really
+  // changes, drop the previous family's rows. Keeping them only left the
+  // editor with empty "— not available —" placeholders (the new family's
+  // dropdown excludes them) and risked sending an incompatible LoRA.
+  if (previousFamily !== sel.value) clearToolLoras('generate');
 
   // "Increase randomness" is not available for every family: drop it when
   // the family changes away so a stale true can never reach the backend.

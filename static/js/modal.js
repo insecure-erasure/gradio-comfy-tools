@@ -318,18 +318,21 @@ function openModal(tab) {
   const loraFields = flattenFields(cfg.fields).filter(f => f.type === 'lora');
   modalLoraSpecs = {};
   loraFields.forEach(f => { modalLoraSpecs[f.path || 'main'] = f; });
+  const loraPaths = loraFields.map(f => f.path || 'main');
   const mossSplit = tab === 'generate' && toolbarValues.genFamily === 'moss';
   let mossStepDefaultPending = false;
   if (mossSplit) {
     mossStepDefaultPending = splitMossLoraSets(store);
+    pruneModelScopedLoras(loraPaths);
     if (mossStepDefaultPending) applyMossStepLoraDefault();
-    loraFields.forEach(f => renderModalLoraRows(f.path || 'main'));
+    loraPaths.forEach(path => renderModalLoraRows(path));
   } else {
     loraFields.forEach(f => {
       const path = f.path || 'main';
       loraSets[path] = parseLoraJson(store.loraSets ? store.loraSets[path] : store.lora);
-      renderModalLoraRows(path);
     });
+    pruneModelScopedLoras(loraPaths);
+    loraPaths.forEach(path => renderModalLoraRows(path));
   }
   if (loraNames.length === 0) fetchLoras().then(() => {
     if (mossSplit && mossStepDefaultPending) applyMossStepLoraDefault();
@@ -837,14 +840,11 @@ function loraDirForContext() {
   switch (currentModalTab) {
     case 'generate':
       // Qwen Image 2.1 keeps its checkpoints (incl. the Omni one) in qwen21/;
-      // MOSS-Image's LoRAs live in moss/.
-      return toolbarValues.genFamily === 'zimage' ? 'zit'
-        : toolbarValues.genFamily === 'krea2' ? 'krea2'
-        : toolbarValues.genFamily === 'qwen21' ? 'qwen21'
-        : toolbarValues.genFamily === 'moss' ? 'moss'
-        : 'flux2'; // flux2 default
+      // MOSS-Image's LoRAs live in moss/. The mapping itself lives in state.js
+      // so the request builders apply the same model scoping.
+      return loraDirForGenerate(toolbarValues.genFamily);
     case 'edit':
-      return 'flux2'; // Edit uses the flux-2-klein model
+      return loraDirForEdit(toolbarValues.editFamily);
     case 'video':
       return toolbarValues.vidVersion; // wan21 | wan22
     default:
@@ -852,11 +852,27 @@ function loraDirForContext() {
   }
 }
 
+// Drop rows left over from another model before the editor renders. Their
+// files are not in the current context's directory, so the strict dropdown
+// filter could only show "— not available —" placeholders for them. A row
+// whose directory DOES match but whose file is gone is kept on purpose (the
+// placeholder tells the user the saved LoRA disappeared, instead of silently
+// loading a different one).
+function pruneModelScopedLoras(paths) {
+  const dir = loraDirForContext();
+  if (!dir) return;
+  (paths || []).forEach(path => {
+    const rows = loraSets[path] || [];
+    const kept = loraRowsForDir(rows, dir);
+    if (kept.length !== rows.length) loraSets[path] = kept;
+  });
+}
+
 function loraOptionsForContext(filter = null) {
   const dir = loraDirForContext();
   const items = loraNames.map(n => {
     const p = purePath(n);
-    return { value: n, label: p.name, dir: p.parent.toLowerCase() };
+    return { value: n, label: p.name, dir: loraDirOfName(n) };
   });
   if (!dir) return items.map(({ value, label }) => ({ value, label }));
   const target = dir.toLowerCase();

@@ -559,6 +559,18 @@ this repo's workflows; the per-step emission is inferred from the node design.)
   buttons (📁/🔗, URL field — bottom:12px) so they stay fully clickable.
   `role=slider` + aria attrs on the bar; a `seeked` listener repaints the
   fill when paused. See docs/FRONTEND.md §3.5.
+- **FIX (2026-12-13)**: **LoRA config no longer crosses models** — changing
+  the Generate/Edit toolbar **`Model`** (family) used to leave the previous
+  family's LoRA rows in `advancedValues`, so the ⚙️ editor showed empty
+  "— not available —" placeholders (the new family's strict dropdown cannot
+  list them) and the stale filenames could still be sent. Now the switch drops
+  that tool's `lora`/`loraSets` (`clearToolLoras`), the modal prunes rows
+  outside the active model's directory before rendering
+  (`pruneModelScopedLoras`), and the request builders filter the saved config
+  with `loraConfigForDir` — so even a config persisted by an older session is
+  safe. The directory mapping lives once in `state.js` (`loraDirForGenerate` /
+  `loraDirForEdit`) and is reused by `loraDirForContext()` and both request
+  builders.
 - **DONE (2026-08-08)**: **fullscreen preview for images** — ported from the
   reference (`smart_generate_image` / `edit_image` / `upscale_image`),
   adapted to this single-page app. Implemented in `static/js/gallery.js` +

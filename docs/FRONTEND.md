@@ -782,6 +782,16 @@ Reachable from Generate, Edit and Video (toolbar ⚙️); Upscale has no gear.
   choice is respected); the regular editor lists the rest of `moss/`. Both
   are merged (step first) into the same `advancedValues.lora` array, so the
   workflow's existing Power Lora Loader loads them exactly like before.
+- **Model-scoped LoRA config**: changing the Generate or Edit toolbar
+  **`Model`** (family) immediately drops the previous model's LoRA rows
+  (`clearToolLoras` in `state.js`); the other advanced values (variability,
+  negative prompt, checkpoint, ...) stay. The request builders
+  (`generate.js` / `edit.js`) also filter the saved `lora_config` to the
+  active model's directory (`loraConfigForDir`), and opening the modal prunes
+  incompatible rows (`pruneModelScopedLoras`), so a config persisted by an
+  older session can never show up as empty "— not available —" placeholders
+  or reach the API with the wrong model. A row whose directory DOES match but
+  whose file disappeared still shows the placeholder (intentional).
 - **Model dropdowns**: the generic list (Video, and the legacy Edit select) is
   the raw `/models/diffusion_models` (via `GET /api/diffusion-models`) with a
   "— default —" empty option. The **Generate/Edit `Model`** field is different:

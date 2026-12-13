@@ -73,6 +73,65 @@ const FAMILY_DEFAULTS = {
   },
 };
 
+// ── Model-scoped LoRA configuration ───────
+// LoRA files are grouped per model family/version on the ComfyUI host
+// (`zit/`, `krea2/`, `flux2/`, `qwen21/`, `moss/`, `wan21/`, `wan22/`). A
+// LoRA trained for one model cannot be applied to another: the editor hides
+// the incompatible ones, so a config left over from the previous model would
+// only show empty "— not available —" rows (and could still reach the API).
+// Everything that reads/writes a LoRA config goes through these helpers so the
+// active model decides which rows are valid.
+function loraDirForGenerate(family) {
+  return family === 'zimage' ? 'zit'
+    : family === 'krea2' ? 'krea2'
+    : family === 'qwen21' ? 'qwen21'
+    : family === 'moss' ? 'moss'
+    : 'flux2'; // flux2 default
+}
+
+function loraDirForEdit(family) {
+  return family === 'qwen21' ? 'qwen21' : 'flux2';
+}
+
+// Directory part of a saved LoRA name, normalized (both separators, no
+// leading ./) and lowercased. Mirrors the PurePosixPath shim in modal.js.
+function loraDirOfName(name) {
+  const clean = String(name == null ? '' : name)
+    .replace(/[\\/]+/g, '/').replace(/^\.\//, '');
+  const parts = clean.split('/').filter(Boolean);
+  parts.pop();
+  return parts.join('/').toLowerCase();
+}
+
+// Keep only the rows whose file lives in `dir` (the model's LoRA directory).
+// Empty/blank names are dropped as well — same contract as parseLoraJson.
+function loraRowsForDir(rows, dir) {
+  const target = String(dir || '').toLowerCase();
+  return (Array.isArray(rows) ? rows : []).filter(r => {
+    const name = (r && typeof r === 'object') ? r.name : r;
+    if (String(name == null ? '' : name).trim() === '') return false;
+    return loraDirOfName(name) === target;
+  });
+}
+
+// Filter a saved `lora_config` JSON string to the active model's directory.
+// Used by the Generate/Edit request builders: a config persisted for another
+// model can never be sent along with the new one.
+function loraConfigForDir(json, dir) {
+  let parsed = [];
+  try { parsed = JSON.parse(json || '[]'); } catch (e) { parsed = []; }
+  return JSON.stringify(loraRowsForDir(parsed, dir));
+}
+
+// Drop the LoRA configuration of a tool when its model changes. The other
+// advanced values (variability, negative prompt, checkpoint, ...) stay.
+function clearToolLoras(tab) {
+  const store = window.advancedValues && window.advancedValues[tab];
+  if (!store) return;
+  delete store.lora;
+  delete store.loraSets;
+}
+
 // Families of the Edit tab. Only the labels and the per-family step policy
 // live here: the checkpoints of each family come from the API
 // (/api/diffusion-models?family=...), exactly like in Generate.

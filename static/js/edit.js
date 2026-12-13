@@ -353,7 +353,12 @@ function editBaseModelForRequest(adv, family) {
 function onEditFamilyChange() {
   const sel = document.getElementById('editModelFamily');
   if (!sel) return;
+  const previousFamily = toolbarValues.editFamily;
   toolbarValues.editFamily = sel.value;
+  // LoRAs are scoped to the model family (`flux2/` vs `qwen21/`): a config
+  // from the previous family would show empty "— not available —" rows and
+  // could still be sent. Drop it on a real change; other advanced values stay.
+  if (previousFamily !== sel.value) clearToolLoras('edit');
   const defaults = EDIT_FAMILY_DEFAULTS[sel.value] || {};
   const qwen = !!(defaults.fixedSteps);
 
@@ -445,8 +450,10 @@ function generateEdit(forceMode) {
   const prompt = activePromptInput()?.value || '';
   // Advanced modal (⚙️): LoRA config + checkpoint of the family
   const adv = (window.advancedValues && window.advancedValues.edit) || {};
-  const loraConfig = adv.lora || '[]';
   const family = toolbarValues.editFamily || 'flux2';
+  // Only LoRAs under the active family's directory are compatible; filter at
+  // request time so a config left over from another model is never injected.
+  const loraConfig = loraConfigForDir(adv.lora || '[]', loraDirForEdit(family));
   const baseModel = editBaseModelForRequest(adv, family);
 
   const triggerId = mode === 'restore' ? 'btnRestore' : mode === 'extend' ? 'btnExtend' : 'btnEdit';
