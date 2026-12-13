@@ -99,6 +99,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "krea2": {
         "base_models": {
             "Krea 2": {"file": "krea2_turbo_mixed_nvfp4.safetensors"},
+            "Krea 2 W4A8": {"file": "Krea-2-Turbo-w4a8.safetensor"},
         },
         "default_base_model": "Krea 2",
         "text_encoder": "qwen3_vl_4b_mxfp8.safetensors",
@@ -123,6 +124,7 @@ FAMILY_CONFIGS: dict[str, dict[str, Any]] = {
     "flux2": {
         "base_models": {
             "FLUX.2 Klein": {"file": "flux-2-klein-9b-nvfp4.safetensors"},
+            "FLUX.2 Klein W4A8": {"file": "Flux2-Klein-9B-w4a8.safetensors"},
         },
         "default_base_model": "FLUX.2 Klein",
         "text_encoder": "qwen3_8b_nvfp4.safetensors",
